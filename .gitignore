@@ -3,6 +3,9 @@
 *~
 *.swp
 
+# Local development context
+.private/
+
 # Credentials and device session captures (keep local only)
 *credentials*
 *console*transcript*
