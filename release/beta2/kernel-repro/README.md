@@ -91,6 +91,8 @@ built-in for the same reason.
 ## Changes represented here
 
 - Adds the Qualcomm/Atheros AR8236 DSA driver and Kconfig/Makefile wiring.
+- Isolates `swp1` and `swp2`, and supports bridge, STP, FDB and VLAN offload.
+  See the [driver notes](../../../docs/notes/OC200_AR8236_DSA.md).
 - Adds Armada 3700 MII support to `mvneta`, matching the AR8236 CPU port.
 - Adds MMC block I/O calls to the disk-activity LED trigger.
 - Provides the OC200 board DTS: AR8236 DSA ports (`swp1`/`swp2`), eMMC,

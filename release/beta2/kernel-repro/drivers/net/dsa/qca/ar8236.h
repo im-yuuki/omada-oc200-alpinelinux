@@ -39,10 +39,19 @@
 /* port forwarding state */
 #define   AR8236_PORT_CTRL_STATE	BITS(0, 3)
 #define   AR8236_PORT_CTRL_STATE_S	0
+#define   AR8236_PORT_STATE_DISABLED	0
+#define   AR8236_PORT_STATE_BLOCKING	1
+#define   AR8236_PORT_STATE_LISTENING	2
+#define   AR8236_PORT_STATE_LEARNING	3
+#define   AR8236_PORT_STATE_FORWARD	4
 #define   AR8236_PORT_CTRL_LEARN_LOCK	BIT(7)
 /* egress 802.1q mode */
 #define   AR8236_PORT_CTRL_VLAN_MODE	BITS(8, 2)
 #define   AR8236_PORT_CTRL_VLAN_MODE_S	8
+#define   AR8236_EGRESS_UNMODIFIED	0
+#define   AR8236_EGRESS_UNTAG		1
+#define   AR8236_EGRESS_TAG		2
+#define   AR8236_EGRESS_HYBRID		3	/* untag only the port's PVID */
 #define   AR8236_PORT_CTRL_IGMP_SNOOP	BIT(10)
 #define   AR8236_PORT_CTRL_HEADER	BIT(11)
 #define   AR8236_PORT_CTRL_MAC_LOOP	BIT(12)
@@ -53,6 +62,17 @@
 
 #define AR8236_REG_CPU_PORT		0x0078
 #define   AR8236_CPU_PORT_EN	BIT(8)
+
+#define AR8236_REG_VTU_FUNC0		0x0040
+#define   AR8236_VTU_OP_FLUSH		0x1
+#define   AR8236_VTU_OP_LOAD		0x2
+#define   AR8236_VTU_OP_PURGE		0x3
+#define   AR8236_VTU_BUSY		BIT(3)
+#define   AR8236_VTU_FULL_VIO		BIT(4)
+#define   AR8236_VTU_VID		BITS(16, 12)
+#define AR8236_REG_VTU_FUNC1		0x0044
+#define   AR8236_VTU_MEMBER		BITS(0, 7)
+#define   AR8236_VTU_VALID		BIT(11)
 
 #define AR8236_REG_ATU_FUNC0		0x0050
 #define   AR8236_ATU_OP			BITS(0, 3)
@@ -93,11 +113,13 @@
 #define   AR8236_ATU_PORT5		BIT(5)
 #define   AR8236_ATU_STATUS		BITS(16, 4)
 #define   AR8236_ATU_STATUS_S		16
+#define   AR8236_ATU_STATUS_STATIC	0xf
 
 #define AR8236_REG_ATU_CTRL		0x005C
 #define   AR8236_ATU_CTRL_AGE_EN	BIT(17)
 #define   AR8236_ATU_CTRL_AGE_TIME	BITS(0, 16)
 #define   AR8236_ATU_CTRL_AGE_TIME_S	0
+#define   AR8236_AGE_UNIT_MS		7000
 #define   AR8236_ATU_CTRL_RES		BIT(20)
 
 #define AR8236_REG_MIB_FUNC		0x0080
@@ -118,11 +140,15 @@
 #define   AR8236_PORT_VLAN_PRIORITY_S	28
 
 #define AR8236_REG_PORT_VLAN2(_i)	(AR8236_PORT_OFFSET((_i)) + 0x000c)
-#define   AR8236_PORT_VLAN2_MEMBER	BITS(16, 7)
+#define   AR8236_PORT_VLAN2_MEMBER	BITS(16, 6)
 #define   AR8236_PORT_VLAN2_MEMBER_S	16
 #define   AR8236_PORT_VLAN2_TX_PRIO	BIT(23)
 #define   AR8236_PORT_VLAN2_VLAN_MODE	BITS(30, 2)
 #define   AR8236_PORT_VLAN2_VLAN_MODE_S	30
+#define   AR8236_VLAN_MODE_SECURE	3
+#define   AR8236_PORT_VLAN2_INGRESS	BITS(27, 2)
+#define   AR8236_INGRESS_ALL		0
+#define   AR8236_INGRESS_TAGGED_ONLY	1
 
 #define AR8236_REG_FLOOD_MASK		0x002c
 #define   AR8236_REG_FLOOD_MASK_IGMP_DP_S		8
@@ -177,10 +203,23 @@ struct ar8236_mib_desc {
 	const char *name;
 };
 
-struct ar8236_arl_entry {
+#define AR8236_NUM_VLANS	16
+
+/* Shadow of a VLAN table entry; vid 0 marks a free slot. */
+struct ar8236_vlan {
+	u16 vid;
+	u8 members;
+	u8 untagged;
+};
+
+/* The address table has no VID, so remember which (MAC, VID) pairs are in use
+ * and only drop a MAC from hardware with its last VID.
+ */
+struct ar8236_fdb {
+	struct list_head list;
+	u8 mac[ETH_ALEN];
+	u16 vid;
 	u8 port;
-	u8 status;
-	u8 mac[6];
 };
 
 /* port speed */
@@ -207,7 +246,16 @@ struct ar8236_priv {
 	int sw_addr;
 
 	u64 *mib_stats;
-	struct ar8236_arl_entry arl_table[AR8236_ARL_ENTRY];
+
+	/* Serializes register read-modify-write and table operations */
+	struct mutex reg_mutex;
+	/* Protects fdb; taken before reg_mutex */
+	struct mutex fdb_mutex;
+	struct list_head fdb;
+
+	/* Protected by RTNL */
+	struct ar8236_vlan vlans[AR8236_NUM_VLANS];
+	u16 pvid[AR8236_PORTS];
 };
 
 #endif
