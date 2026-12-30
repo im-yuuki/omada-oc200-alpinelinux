@@ -6,6 +6,10 @@ change fixed forward throughput or that pause is the cause. See the latest
 runtime results below. The source bundle now includes an MIB diagnostics
 patch; it is not in the published build #8 image.
 
+**2026-12-30:** the suspected cause is an MII/RGMII mismatch on the CPU link.
+A fix is in the source bundle but has not been run on hardware. See
+[MII/RGMII mismatch](#miirgmii-mismatch--2026-12-30).
+
 ## Symptom
 
 The user's network uplink and other devices operate at 1 Gbps. The OC200 has an
@@ -222,6 +226,8 @@ Interpretation:
 
 - Both directions now reach about 91–95 Mbps, close to the 100 Mbps switch
   ceiling. The throughput asymmetry is largely resolved.
+  (Correction, 2026-12-30: it was not. Loss per packet was unchanged at about
+  3.2%; only TCP throughput varied.)
 - Reverse retries are 0, the same as before the change. Forward retries
   are still high: about 254/s, up from about 110/s before the change. The TX
   path from the board still drops or stalls frames, even though the throughput
@@ -305,6 +311,39 @@ test so narrow hardware counters have no time to saturate or wrap.
 If an MDIO read fails, the affected counter retains its cached total and
 the driver logs a rate-limited warning; do not use that delta to rule out
 loss. Runtime behavior is not verified on an OC200 with this patch.
+
+### MII/RGMII mismatch — 2026-12-30
+
+Converted to a per-packet rate (retransmissions x MSS / bytes sent), every
+forward run lost about 2.3–3.8%, at any load from 2 to 91 Mbps and for 256 to
+1,500-byte frames. The reverse rate was about 0.1%. Congestion, pause and
+offloads would not give a constant rate.
+
+- The AR8236 datasheet lists MII and RMII for port 0, not RGMII. The driver
+  writes `0x500` to register `0x4`, which selects MII PHY mode: the switch
+  outputs TXCLK and samples TXD against it.
+- The DTS declared `rgmii`, and upstream mvneta always sets its RGMII bit, so
+  the SoC clocked TX data from its own clock.
+- [Another OC200 port](https://git.openwrt.org/openwrt/staging/stintel/commit/?h=oc200&id=15e50968dda73d13a92ebdfb971084a1da0bc6ce),
+  titled "fix RxAlignErr and RxFcsErr", clears the RGMII bit and sets bits
+  28–30 of mvneta register `0x243c`. The meaning of those bits is not
+  documented, and that commit also contains other changes.
+
+`patches/0005-mvneta-armada3700-mii.patch` and the DTS now do the same for
+`phy-mode = "mii"`. Deploy the kernel and DTB together: an older kernel
+rejects the new DTB and has no Ethernet. An older DTB still works with the new
+kernel, but keeps the mismatch.
+
+To verify, boot over TFTP with serial attached and compare before and after:
+
+```sh
+ethtool -S eth0 | grep -E 's00_p00_Rx(FcsErr|AlignErr|OverFlow)'
+iperf3 -c 192.168.12.3 -t 10
+ethtool -S eth0 | grep -E 's00_p00_Rx(FcsErr|AlignErr|OverFlow)'
+```
+
+With the old DTB, `RxFcsErr` or `RxAlignErr` should rise by about the number
+of lost frames. With the new DTB both should stay flat.
 
 ### Offload test
 

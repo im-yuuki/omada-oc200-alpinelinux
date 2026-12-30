@@ -56,8 +56,8 @@ eMMC boot partitions or RPMB as part of installing Alpine.
 
 On the tested board, TCP receive throughput approaches the 100 Mbps link
 limit, but transmit retransmissions and lower throughput remain unresolved.
-The current source adds switch counters via `ethtool -S` to help locate the
-loss; this is diagnostics, not a throughput fix. See the
+The current source adds switch counters via `ethtool -S` and a suspected fix
+that has not been tested on hardware. See the
 [Ethernet investigation](docs/notes/OC200_AR8236_IPERF_INVESTIGATION.md).
 When reporting a problem, include the board revision, the build or image hash,
 and the relevant serial or network logs. Remove device IDs and credentials
