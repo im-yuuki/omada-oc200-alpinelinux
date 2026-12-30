@@ -57,7 +57,7 @@
  *      south-bridge-pinctrl node into &pinctrl_sb (deferred-probe fix).
  *   4. gpio-leds and gpio-keys: OC200 GPIO assignments; LED uses the
  *      disk-activity trigger.
- *   5. eth0: CPU link fixed at 100 Mbps full duplex, pause not advertised.
+ *   5. eth0: MII CPU link fixed at 100 Mbps full duplex, no pause.
  *   6. mdio: AR8236 switch node (CPU port 0 to eth0, user ports swp1/swp2).
  *   7. USB2/USB3, UART0, I2C0/I2C1, SPI0 flash, eMMC (sdhci0): enabled
  *      with OC200-specific settings.
@@ -240,10 +240,11 @@
 };
 
 /* OC200 MOD: eth0 is the CPU port to the AR8236 switch. The fixed link is
+ * MII (the AR8236 has no RGMII; it drives both clocks in MII PHY mode) at
  * 100 Mbps full duplex, and pause is not advertised ("//pause;" below is
  * commented out). See docs/notes/OC200_AR8236_IPERF_INVESTIGATION.md. */
 &eth0 {
-	phy-mode = "rgmii";
+	phy-mode = "mii";
 	status = "okay";
 	buffer-manager = <&bm>;
 	bm,pool-long = <1>;
@@ -275,7 +276,7 @@
 			port@0 {
 				reg = <0>;
 				ethernet = <&eth0>;
-				phy-mode = "rgmii";
+				phy-mode = "mii";
 
 				fixed-link {
 					speed = <100>;

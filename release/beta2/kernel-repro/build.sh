@@ -17,6 +17,7 @@ patch -p1 -d "$SRC" < "$HERE/patches/0001-ar8236-kconfig.patch"
 patch -p1 -d "$SRC" < "$HERE/patches/0002-ar8236-makefile.patch"
 patch -p1 -d "$SRC" < "$HERE/patches/0003-mmc-disk-activity-led.patch"
 patch -p1 -d "$SRC" < "$HERE/patches/0004-oc200-dtb-makefile.patch"
+patch -p1 -d "$SRC" < "$HERE/patches/0005-mvneta-armada3700-mii.patch"
 
 # The DTS is a complete board DTS but includes the upstream Armada DTSI tree.
 cp "$HERE/board-dts/armada-3720-oc200.dts" "$SRC/arch/arm64/boot/dts/marvell/armada-3720-oc200.dts"

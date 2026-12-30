@@ -27,6 +27,7 @@ patches/0001-ar8236-kconfig.patch
 patches/0002-ar8236-makefile.patch
 patches/0003-mmc-disk-activity-led.patch
 patches/0004-oc200-dtb-makefile.patch
+patches/0005-mvneta-armada3700-mii.patch
 ```
 
 The DTS includes upstream files from:
@@ -59,7 +60,7 @@ sudo apt install bc bison build-essential cpio device-tree-compiler flex \
   gcc-aarch64-linux-gnu libelf-dev libssl-dev openssl perl python3 rsync
 ```
 
-The DTS build is reproducible byte-for-byte: the current source/config/toolchain test produced DTB SHA-256 `9b9955f746ffe2fba8d8f698876af4cedbed0adf1a6f08dd54819d549aeeb42b` and size 12,345 bytes. The kernel Image can differ if compiler version, build metadata, or timestamps differ; verify its config and boot/test it rather than requiring a byte-identical Image.
+The published Beta 2 DTB has SHA-256 `9b9955f746ffe2fba8d8f698876af4cedbed0adf1a6f08dd54819d549aeeb42b` and size 12,345 bytes. The current source uses MII for the CPU port instead of RGMII and builds a different DTB: SHA-256 `b84332dccc4dfb90494f9fe793a249170a1ca4559e9b7c826d3a35a2ba536d9a`, 12,337 bytes. Deploy that DTB only with a kernel that includes patch 0005; an older kernel rejects it and has no Ethernet. The kernel Image can differ if compiler version, build metadata, or timestamps differ; verify its config and boot/test it rather than requiring a byte-identical Image.
 
 The script outputs:
 
@@ -90,6 +91,7 @@ built-in for the same reason.
 ## Changes represented here
 
 - Adds the Qualcomm/Atheros AR8236 DSA driver and Kconfig/Makefile wiring.
+- Adds Armada 3700 MII support to `mvneta`, matching the AR8236 CPU port.
 - Adds MMC block I/O calls to the disk-activity LED trigger.
 - Provides the OC200 board DTS: AR8236 DSA ports (`swp1`/`swp2`), eMMC,
   GPIO Cloud/system LED on `gpiosb` pin 1, reset button on `gpiosb` pin 4,

@@ -1,0 +1,51 @@
+--- a/drivers/net/ethernet/marvell/mvneta.c
++++ b/drivers/net/ethernet/marvell/mvneta.c
+@@ -107,6 +107,9 @@
+ #define      MVNETA_TX_BRST_SZ_MASK(burst)       ((burst) << 22)
+ #define	MVNETA_VLAN_PRIO_TO_RXQ			 0x2440
+ #define      MVNETA_VLAN_PRIO_RXQ_MAP(prio, rxq) ((rxq) << ((prio) * 3))
++/* Undocumented; the OC200 vendor kernel sets these bits in MII mode. */
++#define MVNETA_MII_CONFIG                        0x243c
++#define      MVNETA_MII_CONFIG_ENABLE            GENMASK(30, 28)
+ #define MVNETA_PORT_STATUS                       0x2444
+ #define      MVNETA_TX_IN_PRGRS                  BIT(0)
+ #define      MVNETA_TX_FIFO_EMPTY                BIT(8)
+@@ -4153,7 +4156,10 @@
+ 	/* Even though it might look weird, when we're configured in
+ 	 * SGMII or QSGMII mode, the RGMII bit needs to be set.
+ 	 */
+-	new_ctrl2 |= MVNETA_GMAC2_PORT_RGMII;
++	if (state->interface == PHY_INTERFACE_MODE_MII)
++		new_ctrl2 &= ~MVNETA_GMAC2_PORT_RGMII;
++	else
++		new_ctrl2 |= MVNETA_GMAC2_PORT_RGMII;
+ 
+ 	if (state->interface == PHY_INTERFACE_MODE_QSGMII ||
+ 	    state->interface == PHY_INTERFACE_MODE_SGMII ||
+@@ -5474,10 +5480,16 @@
+ 
+ 	if (phy_mode != PHY_INTERFACE_MODE_QSGMII &&
+ 	    phy_mode != PHY_INTERFACE_MODE_SGMII &&
++	    !(pp->neta_armada3700 && phy_mode == PHY_INTERFACE_MODE_MII) &&
+ 	    !phy_interface_mode_is_8023z(phy_mode) &&
+ 	    !phy_interface_mode_is_rgmii(phy_mode))
+ 		return -EINVAL;
+ 
++	if (phy_mode == PHY_INTERFACE_MODE_MII)
++		mvreg_write(pp, MVNETA_MII_CONFIG,
++			    mvreg_read(pp, MVNETA_MII_CONFIG) |
++			    MVNETA_MII_CONFIG_ENABLE);
++
+ 	/* Ensure LPI is disabled */
+ 	mvneta_mac_disable_tx_lpi(&pp->phylink_config);
+ 
+@@ -5579,6 +5591,9 @@
+ 	pp->phylink_config.eee_enabled_default = true;
+ 
+ 	phy_interface_set_rgmii(pp->phylink_config.supported_interfaces);
++	if (pp->neta_armada3700)
++		__set_bit(PHY_INTERFACE_MODE_MII,
++			  pp->phylink_config.supported_interfaces);
+ 	__set_bit(PHY_INTERFACE_MODE_QSGMII,
+ 		  pp->phylink_config.supported_interfaces);
+ 	if (comphy) {

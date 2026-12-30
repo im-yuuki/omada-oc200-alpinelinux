@@ -408,9 +408,11 @@ static enum dsa_tag_protocol ar8236_get_tag_protocol(struct dsa_switch *ds, int 
 static void ar8236_phylink_get_caps(struct dsa_switch *ds, int port, struct phylink_config *config)
 {
 	config->mac_capabilities = MAC_10 | MAC_100 | MAC_ASYM_PAUSE | MAC_SYM_PAUSE;
-	if (dsa_is_cpu_port(ds, port))
+	if (dsa_is_cpu_port(ds, port)) {
+		__set_bit(PHY_INTERFACE_MODE_MII, config->supported_interfaces);
+		/* The chip has no RGMII, but older OC200 DTBs declare it. */
 		__set_bit(PHY_INTERFACE_MODE_RGMII, config->supported_interfaces);
-	else {
+	} else {
 		__set_bit(PHY_INTERFACE_MODE_INTERNAL, config->supported_interfaces);
 		__set_bit(PHY_INTERFACE_MODE_GMII, config->supported_interfaces);
 	}
