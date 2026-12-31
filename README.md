@@ -1,5 +1,10 @@
 # Alpine Linux on the TP-Link OC200
 
+**Recovery branch:** [Build and boot the single-file RAM recovery image](build/recovery/README.md).
+This image provides unrestricted root access over SSH, serial and a web interface
+for maintenance. Anyone who can reach the board can overwrite its eMMC.
+The persistent firmware below has a separate build and login policy.
+
 Run Alpine Linux on the TP-Link Omada OC200 as a small ARM64 Linux system.
 This is an independent firmware port for the **Marvell Armada 3720 / Atheros
 AR8236** board, not an Omada Controller upgrade or an official TP-Link

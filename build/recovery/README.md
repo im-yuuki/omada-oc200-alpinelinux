@@ -1,0 +1,85 @@
+# OC200 RAM recovery
+
+`oc200-recovery.bin` combines the board device tree, ARM64 Linux 7.3.11 and
+an embedded Alpine initramfs. It boots from RAM without an installed system.
+It is **only for TFTP**. Never write the bundle to eMMC or SPI-NOR.
+
+**Everyone with network access to the board has root access.** Both network
+ports are enabled. Serial and SSH have no password, and the web UI has no
+login or session code. Use a trusted maintenance network. Reboot after use.
+
+## Build
+
+Push recovery or kernel changes to `recovery` to trigger **Build OC200 RAM recovery**.
+Manual dispatch becomes available once this workflow is on the default branch.
+Download the artifact
+after the QEMU smoke test passes. The separate firmware workflow builds the
+persistent eMMC system.
+
+For a local build on Linux with Docker, install the tools listed in the
+[workflow](../../.github/workflows/recovery.yml). On x86-64 also install
+`gcc-aarch64-linux-gnu` and export `CROSS_COMPILE=aarch64-linux-gnu-`.
+From the repository root:
+
+```sh
+work=$(mktemp -d)
+build/recovery/rootfs.sh "$work"
+curl -fSL https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.11.tar.xz -o "$work/linux.tar.xz"
+bash build/recovery/image.sh "$work" "$work/linux.tar.xz"
+python3 build/recovery/smoke.py "$work/oc200-recovery.bin"
+```
+
+## Boot
+
+Verify the download with `sha256sum -c SHA256SUMS.txt` and put only
+`oc200-recovery.bin` in the TFTP root. If using an Actions artifact, extract
+the ZIP first. Stop U-Boot with Ctrl-B on the 2.5 V serial console (115200 8N1).
+Adjust the IPs below. Check that the transfer completes before continuing.
+
+```text
+setenv ipaddr 192.168.12.6
+setenv serverip 192.168.12.22
+setenv netmask 255.255.255.0
+tftpboot 0x04ff0000 oc200-recovery.bin
+setenv bootargs 'console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 rdinit=/init loglevel=6'
+booti 0x05000000 - 0x04ff0000
+```
+
+The first 64 KiB hold the DTB and padding. The kernel starts 64 KiB later.
+Passing the TFTP address as the first argument to `booti` produces a bad
+ARM64 magic error. Leave the middle argument as `-`. No `saveenv` is needed.
+
+Linux configures the ports independently of U-Boot:
+
+- `swp1`: DHCPv4 and IPv6 SLAAC. Check the address on serial.
+- `swp2`: `172.16.0.100/24` and `fc00::100/64`. For a direct connection set
+  the computer to `172.16.0.22/24`, then open `http://172.16.0.100/` or run
+  `ssh root@172.16.0.100`. The IPv6 URL is `http://[fc00::100]/`.
+Recovery host keys are temporary. Verify changed keys on serial before trusting
+them. Rebooting discards RAM state, including logs, but not writes to eMMC.
+
+## Web recovery
+
+The Vietnamese dashboard shows addresses, link counters and memory. Open
+Ethernet for switch statistics, Lưu trữ for partitions and eMMC health data,
+or Nhật ký for the last kernel messages and recovery events.
+
+Download the first 64 MiB before changing anything. This includes the partition
+table, kernel and DTB, **not** the root or data partitions. Back those up
+separately before a full installation.
+
+Use `build-manifest.json` and decompressed payloads from one trusted persistent
+firmware build. Select Image + DTB to keep the installed filesystems, or the
+full `.img` to replace both partitions. Type the displayed confirmation phrase.
+The browser checks the hashes before streaming 4 MiB chunks. Recovery verifies
+each chunk, then hashes the written bytes. Only the 7,631,744-sector eMMC
+layout is supported. No SPI-NOR target is exposed.
+
+Writes are not atomic. If interrupted, keep power on, clear the pending upload
+and repeat the entire operation. Cancelling cannot undo written bytes. Wait for
+successful readback before rebooting. Do not run other disk operations over SSH
+while using the web writer.
+
+QEMU checks the embedded kernel and userspace on a virtual machine with two
+virtual NICs. It substitutes a virtual DTB and has no eMMC. Test TFTP, serial,
+both physical ports and backup on the actual board before attempting writes.

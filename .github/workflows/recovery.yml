@@ -1,0 +1,33 @@
+name: Build OC200 RAM recovery
+on:
+  workflow_dispatch:
+  push:
+    branches: [recovery]
+    paths: ['build/recovery/**', 'build/kernel/**', '.github/workflows/recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install kernel and smoke test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev cpio qemu-system-arm openssh-client
+      - name: Build single-file image
+        run: |
+          work="$RUNNER_TEMP/recovery"
+          build/recovery/rootfs.sh "$work"
+          curl -fSL --retry 3 https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.11.tar.xz -o "$work/linux.tar.xz"
+          bash build/recovery/image.sh "$work" "$work/linux.tar.xz"
+          python3 build/recovery/smoke.py "$work/oc200-recovery.bin"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: oc200-ram-recovery-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/recovery/oc200-recovery.bin
+            ${{ runner.temp }}/recovery/SHA256SUMS.txt
