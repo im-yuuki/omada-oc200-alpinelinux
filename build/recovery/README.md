@@ -72,8 +72,9 @@ keep the installed filesystems, or a full `.img` to replace both partitions.
 Click Flash once. The writer checks sizes and headers and streams 4 MiB chunks.
 There is no manifest, checksum or readback step. Only the 7,631,744-sector eMMC
 layout is supported. The writer only opens `/dev/mmcblk0` (eMMC user area).
-The OC200 stores U-Boot on separate SPI-NOR. Recovery builds disable SPI,
-MTD, `/dev/mem`, loadable modules and kexec. Neither flash mode writes U-Boot.
+The OC200 stores U-Boot on separate SPI-NOR. Neither web flash mode writes
+U-Boot. [Advanced SPI-NOR maintenance](BOOTLOADER.md) requires a root shell.
+Anyone with network access to passwordless SSH has that capability.
 
 Writes are not atomic. If interrupted, keep power on, clear the pending upload
 and repeat the entire operation. Cancelling cannot undo written bytes. Wait for

@@ -17,7 +17,7 @@ fi
 apk --root /target --arch aarch64 --initdb --no-scripts \
     --keys-dir /usr/share/apk/keys/aarch64 --repositories-file /etc/apk/repositories \
     add --no-cache alpine-baselayout busybox busybox-extras openssh-server \
-    ethtool iproute2-minimal tcpdump coreutils zstd util-linux-misc
+    ethtool iproute2-minimal tcpdump coreutils zstd util-linux-misc mtd-utils-misc mtd-utils-flash
 cd /target
 # Populate applet links without running foreign package triggers.
 run() { chroot /target ${emulator:-} "$@"; }
@@ -60,7 +60,7 @@ run /bin/sh -n /init
 run /usr/bin/ssh-keygen -q -t ed25519 -N '' -f /run/ssh_host_ed25519_key
 run /usr/sbin/sshd -t
 rm run/ssh_host_ed25519_key*
-run /bin/sh -ec 'for cmd in ssh-keygen sshd httpd ip udhcpc ethtool sha256sum dd; do command -v "$cmd"; done'
+run /bin/sh -ec 'for cmd in ssh-keygen sshd httpd ip udhcpc ethtool mtd_debug flashcp cmp dd; do command -v "$cmd"; done'
 run /bin/ash -n /www/cgi-bin/api
 rm -f qemu-aarch64
 rm -rf lib/apk usr/share/man usr/share/doc

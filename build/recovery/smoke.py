@@ -60,7 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
             uid = subprocess.check_output([
                 'ssh', '-F', '/dev/null', '-oBatchMode=yes', '-oStrictHostKeyChecking=no',
                 '-oUserKnownHostsFile=/dev/null', '-oIdentityAgent=none', '-oPubkeyAuthentication=no',
-                '-p', '10022', 'root@127.0.0.1', 'id -u'], timeout=15)
+                '-p', '10022', 'root@127.0.0.1',
+                'test -r /proc/mtd && command -v mtd_debug >/dev/null && flashcp -V >/dev/null 2>&1 && id -u'], timeout=15)
             if uid.strip() != b'0':
                 raise RuntimeError('SSH root login failed')
             print('PASS: serial, HTTP, passwordless SSH')
