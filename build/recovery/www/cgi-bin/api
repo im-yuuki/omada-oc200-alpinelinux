@@ -49,6 +49,18 @@ acquire() {
     trap 'rm -f "$lock/data" "$lock/next"; rmdir "$lock"' EXIT
     trap 'exit 1' HUP INT TERM
 }
+hex() { od -An -tx1 -j "$1" -N "$2" "$data" | tr -d ' \n'; }
+image_layout() {
+    # Check the actual sector, since partition devices may predate a flash.
+    if { printf OC200F2FS1; head -c 502 /dev/zero; } | cmp -s -n 512 - "$data"; then
+        fs_offset=67108864
+    elif [ "$(hex 510 2)" = 55aa ] && [ "$(hex 454 8)" = 0000020000000200 ] &&
+         [ "$(hex 470 8)" = 0000040080737000 ]; then
+        fs_offset=134217728
+    else
+        fail 'Unexpected OC200 image layout.'
+    fi
+}
 action=${QUERY_STRING:-}
 case ${REQUEST_METHOD:-}:$action in
     GET:status)
@@ -106,10 +118,24 @@ fi
 if [ "$action" = reset ]; then
     [ ! -f "$state" ] || fail 'Cannot reset during an upload.'
     root=$lock/userdata
-    event INFO "Factory reset: mounting ${dev}p2"
+    data=$dev
+    image_layout
+    event INFO "Factory reset: mounting $dev at byte $fs_offset"
     mkdir "$root"
-    trap 'if grep -q " $root " /proc/self/mountinfo; then umount "$root"; fi; rmdir "$root" "$lock"' EXIT
-    mount -t f2fs -o nodev,nosuid,noexec "${dev}p2" "$root" || fail 'Cannot mount F2FS userdata.'
+    loop=
+    cleanup() {
+        if grep -q " $root " /proc/self/mountinfo; then umount "$root"; fi
+        if [ -n "$loop" ]; then busybox losetup -d "$loop"; fi
+        rmdir "$root" "$lock"
+    }
+    trap cleanup EXIT
+    free=$(busybox losetup -f) || fail 'No free loop device.'
+    busybox losetup -o "$fs_offset" "$free" "$dev" || fail 'Cannot attach userdata.'
+    loop=$free
+    mount -t f2fs -o nodev,nosuid,noexec "$loop" "$root" || fail 'Cannot mount F2FS userdata.'
+    if [ "$fs_offset" = 67108864 ]; then
+        [ -f "$root/lower.erofs" ] && [ ! -L "$root/lower.erofs" ] || fail 'Unexpected Alpine base image.'
+    fi
     for dir in upper work; do
         [ ! -L "$root/$dir" ] && { [ ! -e "$root/$dir" ] || [ -d "$root/$dir" ]; } || fail 'Unexpected overlay layout.'
     done
@@ -154,7 +180,7 @@ if [ "$action" = begin ]; then
     if [ "$part" = kernel ]; then
         event INFO "DTB: $(filename "${HTTP_X_DTB_FILENAME:-oc200.dtb}") ($dtbsize bytes)"
     else
-        event WARNING 'Full eMMC write replaces both partitions'
+        event WARNING 'Full eMMC write replaces the system and user data'
     fi
     ok OK
 fi
@@ -171,13 +197,12 @@ if [ "$action" = chunk ]; then
         offset=$((offset+length)); save; progress Uploading "$offset" "$size"; ok "$offset"
     fi
 fi
-hex() { od -An -tx1 -j "$1" -N "$2" "$data" | tr -d ' \n'; }
 check_header() {
         case $part in
             kernel) [ "$(hex 56 4)" = 41524d64 ] || fail 'Invalid ARM64 Image.';;
             dtb) [ "$(hex 0 8)" = "$(printf 'd00dfeed%08x' "$size")" ] || fail 'Invalid DTB.';;
-            image) [ "$(hex 510 2)" = 55aa ] && [ "$(hex 454 8)" = 0000020000000200 ] &&
-                [ "$(hex 470 8)" = 0000040080737000 ] && [ "$(hex 458752 4)" = d00dfeed ] &&
+            image) image_layout
+                [ "$(hex 458752 4)" = d00dfeed ] &&
                 [ "$(hex 524344 4)" = 41524d64 ] || fail 'Unexpected OC200 image layout.';;
         esac
 }

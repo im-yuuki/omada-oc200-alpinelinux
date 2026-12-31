@@ -63,16 +63,15 @@ them. Rebooting discards RAM state, including logs, but not writes to eMMC.
 The dashboard shows addresses, link counters, memory, switch statistics,
 partitions, eMMC health data, kernel messages and recovery events.
 
-Download the first 64 MiB before changing anything. This includes the partition
-table, kernel and DTB, **not** the root or data partitions. Back those up
-separately before a full installation.
+Download the first 64 MiB before changing anything. This saves the layout
+header, kernel and DTB. Back up the Alpine base and user data separately.
 
 Choose a target and click Flash once:
 
 - **Kernel and DTB:** select `Image` or `Image.zst` and the matching raw
-  `oc200.dtb` from one persistent firmware build. Both filesystems survive.
+  `oc200.dtb` from one persistent firmware build. Use a kernel that supports the installed layout.
 - **Full eMMC:** select `.img` or `.img.zst`. This overwrites the user area,
-  including both partitions, the partition table, kernel and DTB. SPI-NOR,
+  including the layout header, kernel, DTB, Alpine base and user data. SPI-NOR,
   eMMC boot partitions and RPMB are separate and remain untouched.
 
 The writer checks sizes and headers and streams 4 MiB chunks. Compressed files
@@ -105,9 +104,17 @@ download `oc200-install.log` before rebooting to keep them.
 
 ## Factory reset
 
-Factory reset immediately deletes `upper` and `work` on the F2FS userdata
-partition. This removes installed packages, settings, passwords and files in
-the writable root overlay. Files elsewhere on that partition survive. The next
+Flash and reset recognize two layouts by reading the first sector directly.
+Reset uses a temporary loop device even if stale partition entries remain
+visible after flashing:
+
+- `OC200F2FS1` followed by 502 zero bytes: one F2FS filesystem at 64 MiB,
+  with a regular `lower.erofs` file at its root.
+- Legacy OC200 MBR: EROFS at 64 MiB and F2FS at 128 MiB.
+
+Factory reset immediately deletes only `upper/` and `work/` from F2FS.
+This removes installed packages, settings, passwords and files in the writable
+root overlay. The Alpine base and other files survive. The next
 boot recreates the overlay with the installed Alpine base and its default login.
 This does not restore Omada firmware. Reboot after the operation completes.
 
