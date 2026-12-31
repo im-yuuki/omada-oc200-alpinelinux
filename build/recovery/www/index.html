@@ -36,6 +36,18 @@
         </fieldset>
       </form>
       <progress id="progress" hidden></progress><output id="result" role="status"></output>
+      <div class="installation">
+        <div class="row">
+          <h2 id="log-title">Installation Log</h2>
+          <button id="copy-log" disabled>Copy</button>
+          <button id="download-log" disabled>Download</button>
+          <button id="clear-log" disabled>Clear</button>
+        </div>
+        <strong id="metrics" role="status"></strong>
+        <pre id="install-log" tabindex="0" aria-labelledby="log-title">Loading…</pre>
+        <span id="log-error" role="status"></span>
+        <span id="log-action" role="status"></span>
+      </div>
       <div class="reset">
         <p class="warning" id="reset-warning">Factory reset immediately erases all settings and user data in the overlay and work directories. Data on the separate SPI-NOR chip (bootloader and device information) remains untouched.</p>
         <button id="reset" class="danger" aria-describedby="reset-warning">Factory reset</button>

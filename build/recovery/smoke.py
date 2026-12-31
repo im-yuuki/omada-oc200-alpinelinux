@@ -52,6 +52,18 @@ with tempfile.TemporaryDirectory() as tmp:
             page = subprocess.check_output(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:18080/'])
             if b'OC200' not in page:
                 raise RuntimeError('No recovery UI')
+            if b'Installation Log' not in page:
+                raise RuntimeError('Installation Log missing')
+            api = 'http://127.0.0.1:18080/cgi-bin/api?'
+            def request(action, post=False):
+                flags = ['-X', 'POST', '-H', 'X-OC200-Recovery: 1'] if post else []
+                return subprocess.check_output(['curl', '-sS', '--max-time', '10', *flags, api+action]).strip()
+
+            request('begin', True)  # Missing size: must fail before opening storage.
+            if b'ERROR Invalid size.' not in request('install-log'):
+                raise RuntimeError('Missing failed upload event')
+            if request('clear-log', True) != b'OK' or request('install-log'):
+                raise RuntimeError('Log clear failed')
             status = subprocess.check_output(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:18080/cgi-bin/api?status'])
             print(status.decode())
             for field in (b'kernel 7.3.11-oc200-recovery', b'addr swp1 fd12:', b'addr swp2 172.16.0.100/24', b'addr swp2 fc00::100/64'):

@@ -76,6 +76,68 @@ for (const button of document.querySelectorAll('[data-view]')) {
     if (pane.dataset.view===button.dataset.view) pane.textContent=text || 'No data available.'
   }
 }
+let logText, readingLog=false, clearingLog=false, logVersion=0
+function showLog(text) {
+  if (text===logText) return
+  logText=text
+  const pane=$('install-log'), lines=text.split('\n')
+  const follow=pane.scrollTop+pane.clientHeight>=pane.scrollHeight-4
+  pane.replaceChildren(...lines.map((line,i)=>{
+    const entry=node('span',text ? (i?'\n':'')+line : 'No installation entries yet.')
+    entry.className=line.match(/^\[\d\d:\d\d:\d\d\] (INFO|SUCCESS|WARNING|ERROR) /)?.[1] || ''
+    return entry
+  }))
+  if (follow) pane.scrollTop=pane.scrollHeight
+  const last=lines[lines.length-1]
+  $('metrics').textContent=last.match(/^\[\d\d:\d\d:\d\d\] INFO (.+\(\d+(?:\.\d+)?%\) \| .+ \| ETA .+)$/)?.[1] || ''
+  $('copy-log').disabled=$('download-log').disabled=$('clear-log').disabled=!text
+}
+async function refreshLog() {
+  if (readingLog || clearingLog) return
+  readingLog=true
+  const version=logVersion
+  try {
+    const text=await api('install-log')
+    if (version!==logVersion) return
+    showLog(text)
+    $('log-error').textContent=''
+  } catch {
+    $('log-error').textContent='Log unavailable. Retrying…'
+  } finally { readingLog=false }
+}
+$('clear-log').onclick=async()=>{
+  clearingLog=true
+  logVersion++
+  $('clear-log').disabled=true
+  $('log-action').textContent=''
+  try {
+    await api('clear-log',{})
+    showLog('')
+  } catch {
+    $('clear-log').disabled=false
+    $('log-action').textContent='Could not clear the log.'
+  } finally { clearingLog=false }
+}
+$('copy-log').onclick=async()=>{
+  try {
+    if (navigator.clipboard) await navigator.clipboard.writeText(logText)
+    else {
+      // Recovery is typically served over plain HTTP.
+      const selection=window.getSelection()
+      selection.selectAllChildren($('install-log'))
+      if (!document.execCommand('copy')) throw Error()
+      selection.removeAllRanges()
+    }
+    $('log-action').textContent='Log copied.'
+  } catch { $('log-action').textContent='Copy unavailable. Select the log and copy manually.' }
+}
+$('download-log').onclick=()=>{
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([logText+'\n'],{type:'text/plain'}))
+  link.download='oc200-install.log'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
 $('backup').onclick=()=>location.assign('/cgi-bin/api?backup')
 for (const [action,question] of [['cancel','Cancel the write? Data already written cannot be restored automatically.'],['reboot','Reboot the OC200 now?']]) {
   $(action).onclick=async()=>{
@@ -121,7 +183,7 @@ $('flash').onsubmit=async event=>{
     const part=$('mode').value, file=$('payload').files[0]
     const compressed=/\.zst$/i.test(file.name)
     const files=[{part,file,compressed}]
-    const headers={'X-Part':part,'X-Size':file.size}
+    const headers={'X-Part':part,'X-Size':file.size,'X-Filename':encodeURIComponent(file.name)}
     if (compressed) headers['X-Compression']='zstd'
     if (part==='kernel') {
       const dtb=$('dtb').files[0]
@@ -130,6 +192,7 @@ $('flash').onsubmit=async event=>{
         throw Error('Select an uncompressed OC200 DTB.')
       files.push({file:dtb,part:'dtb'})
       headers['X-DTB-Size']=dtb.size
+      headers['X-DTB-Filename']=encodeURIComponent(dtb.name)
     }
     await api('begin',headers); started=true
     for (const {file,part,compressed} of files) {
@@ -151,3 +214,4 @@ $('flash').onsubmit=async event=>{
 window.onbeforeunload=e=>{ if (busy) { e.preventDefault(); e.returnValue='' } }
 $('mode').onchange()
 refresh(); setInterval(refresh,5000)
+refreshLog(); setInterval(refreshLog,1000)

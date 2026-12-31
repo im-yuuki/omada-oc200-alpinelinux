@@ -91,6 +91,18 @@ and repeat the entire operation. Cancelling cannot undo written bytes. Wait for
 Flash complete before rebooting. Do not run other disk operations over SSH
 while using the web writer.
 
+## Installation Log
+
+The dashboard polls `/run/oc200-events` through the recovery API every second.
+Compressed uploads report transfer to RAM separately from writes to eMMC.
+Write progress advances after each synced block (16 MiB when decompressing,
+4 MiB for raw uploads). Rates and ETA use the average since the phase began.
+For raw files this includes network transfer time.
+
+Scroll up to pause automatic scrolling. Copy, download or clear the displayed
+history from the log panel. Up to 1,500 recent entries survive page reloads;
+download `oc200-install.log` before rebooting to keep them.
+
 ## Factory reset
 
 Factory reset immediately deletes `upper` and `work` on the F2FS userdata
