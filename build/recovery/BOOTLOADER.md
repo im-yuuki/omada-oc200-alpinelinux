@@ -1,5 +1,9 @@
 # Advanced: SPI-NOR from the root shell
 
+This procedure requires the recovery kernel and its matching DTB. See the
+[kernel and storage policy](../../docs/notes/FIRMWARE-RECOVERY.md) for the
+differences between firmware and recovery.
+
 Recovery exposes the entire SPI-NOR through Linux MTD. Root can replace the
 whole chip with `flashcp` or work at any erase-block offset with `mtd_debug`.
 
