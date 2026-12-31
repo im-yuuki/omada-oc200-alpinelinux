@@ -10,7 +10,7 @@ are not verified.
   `lower.erofs` and the writable overlay. Factory reset clears the overlay.
 - **Linux 7.3 LTS** with the drivers the board needs built in.
 - [USB peripheral support](build/kernel/BUILD_CONFIG.md#usb-peripherals) includes
-  storage, networking, serial adapters, HID and UVC cameras. Some adapters need
+  storage, networking, serial adapters, audio, printers and UVC cameras. Some adapters need
   additional firmware packages.
 - **Two 10/100 Ethernet ports:** `swp1` uses DHCP and SLAAC. `swp2` has
   `172.16.0.100/24` and `fc00::100/64` for direct access.

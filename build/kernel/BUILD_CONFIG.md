@@ -43,7 +43,24 @@ determine compatibility; retail model names may span different chipsets.
 | Ethernet | RTL8152/8153, ASIX AX8817x and AX88179, LAN78xx, SMSC75xx/95xx, AQC111, CDC and RNDIS |
 | Wi-Fi | ath9k_htc, rt73usb, rt2800usb, rtl8xxxu, rtw88 USB, MT7601U, MT76x0U/MT76x2U, MT7663U, MT7921U/MT7925U |
 | Modems and serial | CDC ACM, MBIM, QMI, Huawei NCM, Option, Sierra, CH341 UART, CP210x, FTDI, PL2303, Fintek, Exar |
-| Input and multimedia | USB HID, hidraw, Logitech receivers, multitouch, UVC cameras, USB audio, Bluetooth HCI and printers |
+| Multimedia | UVC cameras, USB Audio Class playback and capture, USB MIDI, Bluetooth HCI |
+| Printing | USB printer class (`usblp`) |
+
+Install `alsa-utils` for `aplay`, `arecord` and `alsamixer`, or `cups` for
+printing. Some printers require `cups-filters` or a model-specific driver.
+These packages are optional and no print or audio service is preconfigured.
+USB HID and hidraw are disabled, including keyboards, mice and HID-based UPS
+interfaces. The physical reset button uses GPIO keys and evdev independently.
+
+USB cellular modems can use QMI or MBIM via `cdc-wdm`, or expose network
+interfaces via CDC NCM, ECM or RNDIS. Option, Qualcomm and Sierra drivers also
+provide serial ports. The separate Linux WWAN core and PPP are disabled, so
+PPP-only modems need a kernel change. Install `libqmi`, `libmbim` or
+`usb-modeswitch` as appropriate for the device.
+
+USB Bluetooth supports Classic and LE, including RFCOMM and BNEP. Install
+`bluez` and `bluez-openrc` to manage adapters. Check the chipset and firmware
+requirements; the MediaTek-specific btusb option is disabled.
 
 Peripheral firmware and management tools are installed separately. For Wi-Fi,
 install `iw`, `wireless-regdb`, a client such as `wpa_supplicant` and the
