@@ -2,7 +2,7 @@
 
 Collected: 2026-10-31
 
-The board was rebooted through the userspace CLI, the reboot confirmation was accepted, and Ctrl-B was sent on the U-Boot one-second countdown. The board is currently at `Marvell>>`.
+The board was rebooted through the userspace CLI, the reboot confirmation was accepted, and Ctrl-B was sent on the U-Boot one-second countdown. The capture was taken at `Marvell>>`.
 
 ## Captured command outputs
 
@@ -52,7 +52,7 @@ Boot Capacity: 4 MiB ENH
 RPMB Capacity: 512 KiB ENH
 ```
 
-## DOS/MBR partition map
+## Factory DOS/MBR partition map
 
 ```text
 Part  Start Sector  Num Sectors
@@ -71,43 +71,8 @@ p3: sectors 1115136..1117183, 1048576 bytes
 p4: sectors 1117184..8317951, 3686793216 bytes (~3.43 GiB)
 ```
 
-The final partition ends at sector 8317951, total addressable range 8317952 sectors / 4258791424 bytes (~3.97 GiB nominal user area), while U-Boot reports 3.6 GiB due to capacity conventions.
-
-Linux vendor log independently reports p1-p4 and warns that p4 extends beyond EOD/truncates. Reconcile this using Linux `fdisk`/`parted` and `mmc extcsd` before any repartition/write.
-
-## Network/U-Boot
-
-U-Boot factory MAC:
-
-```text
-1C-3B-F3-77-31-6F
-```
-
-Default network variables are stale/generic because the environment CRC is bad:
-
-```text
-ipaddr=192.168.0.253
-serverip=192.168.0.101
-gatewayip=192.168.0.1
-netmask=255.255.255.0
-```
-
-For the user's network, future TFTP commands should set values explicitly, preferably:
-
-```text
-setenv ipaddr 192.168.12.240
-setenv serverip 10.255.255.1
-setenv gatewayip 192.168.12.1
-setenv netmask 255.255.255.0
-```
-
-Do not call `saveenv` until NOR has been backed up and boot has been tested; `saveenv` writes the SPI NOR environment area.
-
-## Current state
-
-At the time of this 2026-10-31 capture, the board remained at `Marvell>>`. No
-flash or eMMC write was performed during that dump. A later SPI-NOR
-default-environment intervention was performed on 2026-11-01; see
-`docs/notes/OC200_BOOTLOADER_INTERVENTION_2026-11-01.md` for the changed state and
-verification. The RFC2217 monitor note above is historical, not a statement of
-the board's current connection state.
+The factory p4 entry exceeds the reported eMMC capacity. See the
+[backup record](backup-2026-11-01/README.md) for actual read lengths.
+These offsets apply only to the factory dump. See the [Alpine layout](../guides/GUIDE-NORMAL-BOOT.md#layout)
+for the installed system and the [recovery guide](../guides/GUIDE-RECOVERY.md)
+for TFTP settings.

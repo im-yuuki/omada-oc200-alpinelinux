@@ -19,11 +19,7 @@ enabled. Their versions, the resolved kernel config, source revision and
 payload hashes accompany each image.
 
 The build applies the OC200 patches from the repository, including AR8236
-MIB diagnostics. Patches and drivers were build-checked with Linux 7.3.11.
-The persistent firmware is considered stable on the tested OC200 as of
-2026-12-31. The [Ethernet test report](../notes/OC200_AR8236_IPERF_INVESTIGATION.md)
-does not identify the exact build. Install the kernel
-and DTB from the same build: 7.3 also changes the USB nodes in the DTB.
+MIB diagnostics. Always install the kernel and DTB from the same build.
 Compatibility with future Linux releases is not guaranteed:
 the workflow fails instead of silently skipping patches, switching kernels,
 or packaging a DTB, kernel or filesystem that exceeds the fixed image
@@ -39,7 +35,8 @@ The read-only `lower.erofs` uses LZMA preset 9 extreme (`lzma,109`), up to
 1 MiB per compressed cluster, fragment packing, deduplication and tail packing.
 This favors space savings over build time and random-read latency. CI checks
 the kernel LZMA decoder and decompresses the filesystem with `fsck.erofs`.
-The writable F2FS overlay and `.zst` download format are unchanged.
+The initramfs maps F2FS with one loop device. A static helper mounts
+`lower.erofs` directly using the kernel's file-backed EROFS support.
 The initramfs mounts `/sys` before starting Alpine.
 The archive also contains a separate compressed
 ARM64 `Image`, `oc200.dtb`, `kernel.config`, `alpine-packages.txt`,

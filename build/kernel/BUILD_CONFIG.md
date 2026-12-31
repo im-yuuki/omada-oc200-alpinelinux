@@ -15,7 +15,7 @@ system LED (0003), DTB Makefile entry (0004), and MII support for Armada 3700
 in `mvneta` (0005).
 
 The DTS uses MII for the switch link, so its DTB needs a kernel with patch
-0005. An older kernel rejects it and has no Ethernet.
+0005. Install both files from the same build.
 
 ## Changing the config
 
@@ -31,8 +31,6 @@ the DTB in 25 sectors (12,800 bytes).
 ## Moving to another kernel series
 
 Set `LINUX_SERIES` in `build/ci/upstream.py`, then check that the patches apply
-and compare the resolved config with the previous build.
+and verify the resolved config against the required built-in drivers.
 
-`alpine-lts.config`, `oc200-6.18.59-resolved.config`, `config-history/` and
-`prepare_oc200_alpine_config.py` record how the config was derived. CI does not
-use them.
+Use `kernel.config` from the firmware artifact to inspect the effective settings.

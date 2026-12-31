@@ -14,9 +14,10 @@ are not verified.
 
 ## Get the firmware
 
-Download a build from [Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases).
-Look for `"layout": "OC200F2FS1"` in `build-manifest.json` for the partitionless
-layout. Builds pass automated checks but are not tested on a board before release.
+Download the [persistent firmware](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases/latest)
+and `oc200-recovery.bin` from the **OC200 RAM recovery** entry in
+[Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases).
+The firmware manifest identifies the partitionless layout as `OC200F2FS1`.
 
 To build it yourself, open **Actions → Build OC200 firmware → Run workflow**.
 See the [build guide](docs/guides/GUIDE-CI-BUILD.md).
@@ -28,7 +29,7 @@ and a computer on the same network to serve files over TFTP.
 
 1. Back up the board. Installing the full image **erases the eMMC user area**.
 2. Follow the [recovery and installation guide](docs/guides/GUIDE-RECOVERY.md).
-   Try the new kernel over TFTP before writing it.
+   Boot `oc200-recovery.bin` over TFTP and flash the `.img.zst` in the web UI.
 3. Boot from eMMC with the [normal boot guide](docs/guides/GUIDE-NORMAL-BOOT.md).
 4. Log in as `root` with password `alpine` over serial or SSH, and change the
    password with `passwd`.
@@ -39,7 +40,7 @@ write SPI-NOR, the eMMC boot partitions or RPMB.
 ## Status
 
 As of 2026-12-31, the persistent firmware is considered **stable** on the
-tested OC200. Earlier builds lost about 3% of frames sent by the board.
+tested OC200.
 In a 10-second bidirectional TCP test, receivers measured 91.1 Mbps from the
 OC200 and 91.2 Mbps to it. Neither sender reported retransmissions. See the
 [Ethernet investigation](docs/notes/OC200_AR8236_IPERF_INVESTIGATION.md) and the

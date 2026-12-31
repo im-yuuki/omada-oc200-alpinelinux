@@ -1,6 +1,6 @@
 # OC200 SPI-NOR read-only backup
 
-Captured over SSH from Alpine 3.24.3 running entirely in RAM/TFTP on
+Captured over SSH from a RAM environment on
 2026-11-01. Read source was `/dev/mtd0ro`; no NOR erase, program, or
 environment-save operation was issued.
 
@@ -24,6 +24,6 @@ SHA-256 for all three (two consecutive independent reads):
 The two raw reads compared byte-for-byte equal. These files remain the
 read-only original backups and have not been modified. A later intervention
 changed two sectors on the board; the NOR no longer matches this original dump.
-See `research/OC200_BOOTLOADER_INTERVENTION_2026-11-01.md` for the patched
+See the [intervention record](../OC200_BOOTLOADER_INTERVENTION_2026-11-01.md) for the patched
 candidate hash, readback verification, and incident record. The successful
 intervention does not establish a tested full-chip restore path.

@@ -17,8 +17,7 @@ The initramfs maps `/dev/mmcblk0` at a 64 MiB offset with `losetup` to skip
 the boot area. Never format or mount the whole device directly. The EROFS
 file supplies the read-only lower layer of `/`. The kernel mounts it directly
 with `CONFIG_EROFS_FS_BACKED_BY_FILE=y`, leaving only the F2FS loop mapping
-on a fresh boot. The patched U-Boot can keep its old `root=` argument: `/init`
-selects the layout from the disk header.
+on a fresh boot. The embedded `/init` reads the layout marker directly.
 
 ## Serial console
 
@@ -51,7 +50,7 @@ Never run `mmc write` or `sf write` from this prompt.
 Log in as `root` / `alpine` over serial, or SSH to the address from DHCP.
 
 ```sh
-uname -r                     # matches the release, for example 7.3.11
+uname -r                     # matches the installed kernel release
 grep ' / overlay ' /proc/mounts
 losetup -a                   # F2FS mapping starts at byte 67108864
 touch /etc/.probe && rm /etc/.probe   # /etc is writable
@@ -65,7 +64,7 @@ dmesg | grep -iE 'ar8236|mvneta|mmc'
 Also try each Ethernet port and the USB port. Reboot once and check that
 changes in `/etc` are still there.
 
-To check for frame loss when the board sends, use the
-[Ethernet test](../notes/OC200_AR8236_IPERF_INVESTIGATION.md#miirgmii-mismatch--2026-12-30).
+To measure simultaneous transmit and receive throughput, run the
+[Ethernet test](../notes/OC200_AR8236_IPERF_INVESTIGATION.md).
 
 If the board does not boot, use the [recovery guide](GUIDE-RECOVERY.md).
