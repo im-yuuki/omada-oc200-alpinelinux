@@ -32,8 +32,9 @@ sizes only. It does not verify checksums or read the written image back.
 
 ## Boot recovery
 
-Connect a 2.5 V level-shifted serial adapter at 115200 baud, 8N1, no flow
-control. Press **Ctrl-B** during autoboot to reach `Marvell>>`. Substitute
+[Check the UART connection and logic level](GUIDE-NORMAL-BOOT.md#serial-console)
+before wiring. Use 115200 baud, 8N1, no flow control. Press **Ctrl-B** during
+autoboot to reach `Marvell>>`. Substitute
 an unused board IP and your computer's TFTP server IP on the same subnet:
 
 ```text

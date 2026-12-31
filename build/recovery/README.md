@@ -36,7 +36,8 @@ python3 build/recovery/smoke.py "$work/oc200-recovery.bin"
 
 Verify the download with `sha256sum -c SHA256SUMS.txt` and put only
 `oc200-recovery.bin` in the TFTP root. If using an Actions artifact, extract
-the ZIP first. Stop U-Boot with Ctrl-B on the 2.5 V serial console (115200 8N1).
+the ZIP first. [Check the UART logic level](../../docs/guides/GUIDE-NORMAL-BOOT.md#serial-console)
+before wiring. Stop U-Boot with Ctrl-B on the serial console (115200 8N1).
 Adjust the IPs below. Check that the transfer completes before continuing.
 
 ```text
