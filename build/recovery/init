@@ -1,0 +1,49 @@
+#!/bin/sh
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+
+# Print DHCP addresses on the active console after Alpine applies the lease.
+if [ "$$" != 1 ] && [ "$1" != network ]; then
+    /usr/share/udhcpc/default.script "$1"
+    case "$1" in
+        bound|renew) ip addr show dev "$interface" > /dev/console ;;
+    esac
+    exit 0
+fi
+
+if [ "$$" = 1 ]; then
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /run
+hostname oc200-recovery
+touch /run/oc200-recovery
+echo 'OC200 RAM recovery: unrestricted web access and passwordless root SSH on both ports!'
+ip link set lo up
+[ ! -d /sys/class/net/eth0 ] || ip link set eth0 up
+fi
+if [ -d /sys/class/net/swp2 ]; then
+    echo 0 > /proc/sys/net/ipv6/conf/swp2/accept_ra
+    echo 0 > /proc/sys/net/ipv6/conf/swp2/autoconf
+    ip link set swp2 up
+    ip addr add 172.16.0.100/24 dev swp2
+    ip -6 addr add fc00::100/64 dev swp2
+    ip addr show dev swp2
+fi
+if [ -d /sys/class/net/swp1 ]; then
+    echo 1 > /proc/sys/net/ipv6/conf/swp1/accept_ra
+    echo 1 > /proc/sys/net/ipv6/conf/swp1/autoconf
+    ip link set swp1 up
+    udhcpc -f -i swp1 -s /init </dev/null &
+fi
+
+[ "$$" = 1 ] || exit 0
+httpd -p 80 -h /www
+# Keep the serial console available while the kernel collects entropy.
+(
+    umask 077
+    ssh-keygen -q -t ed25519 -N '' -f /run/ssh_host_ed25519_key && /usr/sbin/sshd -e && touch /run/ssh-ready
+) &
+exec /sbin/init

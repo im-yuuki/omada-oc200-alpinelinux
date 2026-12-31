@@ -25,8 +25,10 @@ and `oc200-recovery.bin` from the **OC200 RAM recovery** entry in
 [Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases).
 The firmware manifest identifies the partitionless layout as `OC200F2FS1`.
 
-To build it yourself, open **Actions → Build OC200 firmware → Run workflow**.
-See the [build guide](docs/guides/GUIDE-CI-BUILD.md).
+Both images build from `main`. Changes to `build/ci/` trigger the
+[firmware workflow](docs/guides/GUIDE-CI-BUILD.md), changes to `build/recovery/`
+trigger the [recovery workflow](build/recovery/README.md#build), and changes to
+`build/kernel/` trigger both. You can also run either workflow from **Actions**.
 
 ## Install
 

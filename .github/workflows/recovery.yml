@@ -1,0 +1,64 @@
+name: Build OC200 RAM recovery
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload to GitHub Releases as a new prerelease
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['build/recovery/**', 'build/kernel/**', '.github/workflows/recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install kernel and smoke test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libelf-dev libssl-dev cpio qemu-system-arm openssh-client device-tree-compiler
+      - name: Build single-file image
+        run: |
+          work="$RUNNER_TEMP/recovery"
+          build/recovery/rootfs.sh "$work"
+          curl -fSL --retry 3 https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.11.tar.xz -o "$work/linux.tar.xz"
+          bash build/recovery/image.sh "$work" "$work/linux.tar.xz"
+          python3 build/recovery/smoke.py "$work/oc200-recovery.bin"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: oc200-ram-recovery-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/recovery/oc200-recovery.bin
+            ${{ runner.temp }}/recovery/SHA256SUMS.txt
+
+  release:
+    needs: recovery
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (inputs.publish || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-recovery]')))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: oc200-ram-recovery-${{ github.sha }}
+          path: dist
+      - name: Publish RAM recovery prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum --strict -c SHA256SUMS.txt
+          gh release create "ci-recovery-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            oc200-recovery.bin SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "OC200 RAM recovery · $GITHUB_RUN_ID" \
+            --notes "TFTP boot only. Supports partitionless OC200F2FS1 images. Unauthenticated web access and passwordless root SSH: use a trusted network. QEMU smoke-tested, not hardware-tested. Instructions: https://github.com/$GH_REPO/blob/$GITHUB_SHA/build/recovery/README.md"

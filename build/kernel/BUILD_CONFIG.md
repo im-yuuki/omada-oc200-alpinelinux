@@ -1,7 +1,7 @@
 # OC200 kernel sources
 
 Read the [firmware and recovery policy](../../docs/notes/FIRMWARE-RECOVERY.md)
-before porting changes between branches. Only recovery enables SPI-NOR access.
+before editing shared sources. Only recovery enables SPI-NOR access.
 
 `build/ci/firmware.sh` combines these files with an upstream Linux tree. It
 does not use any other kernel source.

@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Only the RAM recovery kernel may access the OC200 boot flash. */
+&spi0 {
+	status = "okay";
+
+	spi-flash@0 {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		compatible = "jedec,spi-nor";
+		reg = <0>;
+		spi-max-frequency = <104000000>;
+		m25p,fast-read;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&spi_cs1_pins &spi_quad_pins>;
+	};
+};

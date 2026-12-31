@@ -1,6 +1,9 @@
 name: Build OC200 firmware
 
 on:
+  push:
+    branches: [main]
+    paths: ['build/ci/**', 'build/kernel/**', '.github/workflows/firmware.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -33,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential bc bison flex libelf-dev libssl-dev openssl pkg-config ccache \
-            cpio erofs-utils f2fs-tools jq python3-yaml zstd musl-tools
+            cpio erofs-utils f2fs-tools jq python3-yaml zstd musl-tools device-tree-compiler
       - name: Resolve upstream releases
         id: upstream
         run: |
@@ -50,7 +53,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/oc200-ccache
-          key: oc200-cc-v1-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.upstream.outputs.compiler }}-${{ steps.upstream.outputs.linux }}-${{ hashFiles('build/**') }}
+          key: oc200-cc-v1-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.upstream.outputs.compiler }}-${{ steps.upstream.outputs.linux }}-${{ hashFiles('build/ci/**', 'build/kernel/**') }}
           restore-keys: |
             oc200-cc-v1-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.upstream.outputs.compiler }}-${{ steps.upstream.outputs.linux }}-
       - name: Build and verify firmware

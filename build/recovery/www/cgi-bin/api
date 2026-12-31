@@ -1,0 +1,248 @@
+#!/bin/ash
+set -eu
+set -o pipefail
+umask 077
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+dev=/dev/mmcblk0
+sys=/sys/class/block/mmcblk0
+state=/run/oc200-upload
+archive=/run/oc200-payload.zst
+lock=/run/oc200-busy
+log=/run/oc200-events
+
+headers() {
+    printf 'Status: %s\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Type: %s\r\n\r\n' "$1" "${2:-text/plain; charset=utf-8}"
+}
+fail() {
+    if [ "${REQUEST_METHOD:-}" = POST ]; then event ERROR "$1"; fi
+    headers "${2:-400 Bad Request}"; echo "$1"; exit 0
+}
+ok() { headers '200 OK'; echo "$1"; exit 0; }
+event() {
+    # Keep a bounded history in RAM, even across browser reloads.
+    if [ -f "$log" ] && [ "$(stat -c %s "$log")" -gt 262144 ]; then
+        tail -n 1000 "$log" > "$log.$$" && mv "$log.$$" "$log" || :
+    fi
+    printf '[%s] %s\n' "$(date +%T)" "$*" >> "$log" || :
+}
+filename() {
+    # Keep the browser's URL encoding for control characters and separators.
+    printf '%s' "$1" | cut -c1-240 | tr -cd 'A-Za-z0-9_.%~+()-' | sed 's/%20/ /g'
+}
+clock() { cut -d ' ' -f 1 /proc/uptime; }
+progress() {
+    event INFO "$(awk -v phase="$1" -v part="$part" -v done="$2" -v total="$3" -v start="$started" '
+        NR==1 {
+            elapsed=$1-start
+            printf "%s %s: %s / %s bytes (%d%%)", phase, part, done, total, 100*done/total
+            if (elapsed>0 && done>0)
+                printf " | %.2f MiB/s | ETA %ds", done/elapsed/1048576, (total-done)*elapsed/done+0.5
+        }' /proc/uptime)"
+}
+number() {
+    case $1 in ''|*[!0-9]*|0?*) return 1;; esac
+    [ ${#1} -le 10 ]
+}
+acquire() {
+    mkdir "$lock" 2>/dev/null || fail 'Device busy.' '409 Conflict'
+    trap 'rm -f "$lock/data" "$lock/next"; rmdir "$lock"' EXIT
+    trap 'exit 1' HUP INT TERM
+}
+hex() { od -An -tx1 -j "$1" -N "$2" "$data" | tr -d ' \n'; }
+require_layout() {
+    { printf OC200F2FS1; head -c 502 /dev/zero; } | cmp -s -n 512 - "$1" ||
+        fail 'Expected the partitionless OC200F2FS1 layout.'
+}
+action=${QUERY_STRING:-}
+case ${REQUEST_METHOD:-}:$action in
+    GET:status)
+        headers '200 OK'
+        echo "kernel $(uname -r)"
+        awk '{print "uptime",int($1)}' /proc/uptime
+        awk '/^Mem(Total|Available):/ {print substr($1,1,length($1)-1),$2}' /proc/meminfo
+        echo "storage $(cat "$sys/device/name" 2>/dev/null || echo —) $(cat "$sys/size" 2>/dev/null || echo 0)"
+        if [ -f "$state" ]; then awk '{print "active",$1,$2,$3}' "$state"; fi
+        for path in /sys/class/net/*; do
+            n=${path##*/}; [ "$n" != lo ] || continue
+            echo "net $n $(cat "$path/operstate") $(cat "$path/speed" 2>/dev/null || echo —) $(cat "$path/address") $(cat "$path/statistics/rx_bytes") $(cat "$path/statistics/tx_bytes") $(cat "$path/statistics/rx_errors") $(cat "$path/statistics/tx_errors")"
+        done
+        ip -o addr show scope global | awk '$2!="lo" {sub(/@.*/,"",$2); print "addr",$2,$4}'
+        exit;;
+    GET:network)
+        headers '200 OK'; ip -s link; ip addr; ip route; ip -6 route
+        for n in eth0 swp1 swp2; do
+            [ -d "/sys/class/net/$n" ] || continue
+            ethtool "$n" 2>&1 || :; ethtool -S "$n" 2>&1 || :
+        done
+        exit;;
+    GET:storage)
+        headers '200 OK'; cat /proc/partitions /proc/mounts
+        for key in name type life_time pre_eol_info; do
+            if [ -r "$sys/device/$key" ]; then echo "$key: $(cat "$sys/device/$key")"; fi
+        done
+        exit;;
+    GET:install-log)
+        headers '200 OK'; tail -n 1500 "$log" 2>/dev/null || :; exit;;
+    GET:logs)
+        headers '200 OK'; tail -100 "$log" 2>/dev/null || :; dmesg | tail -250; exit;;
+    GET:backup)
+        acquire
+        [ ! -f "$state" ] && [ -b "$dev" ] && [ "$(cat "$sys/device/type")" = MMC ] || fail 'Backup unavailable.'
+        printf 'Status: 200 OK\r\nContent-Disposition: attachment; filename="oc200-boot.bin"\r\nContent-Length: 67108864\r\nCache-Control: no-store\r\nContent-Type: application/octet-stream\r\n\r\n'
+        dd if="$dev" bs=65536 count=1024 2>/dev/null; exit;;
+    POST:begin|POST:chunk|POST:finish|POST:cancel|POST:reboot|POST:reset|POST:clear-log)
+        [ "${HTTP_X_OC200_RECOVERY:-}" = 1 ] || fail 'Missing recovery header.' '403 Forbidden'
+        acquire;;
+    *) fail 'Invalid request.';;
+esac
+
+if [ "$action" = clear-log ]; then
+    : > "$log"; ok OK
+fi
+if [ "$action" = reboot ]; then
+    [ "${HTTP_X_CONFIRM:-}" = REBOOT ] && [ ! -f "$state" ] || fail 'Cannot reboot during an upload.'
+    sync; headers '200 OK'; echo 'Rebooting...'; reboot -f; exit
+fi
+if [ "$action" = cancel ]; then
+    [ "${HTTP_X_CONFIRM:-}" = CANCEL ] || fail 'Invalid cancellation request.'
+    rm -f "$state" "$archive"; event WARNING 'Upload cancelled. Previous writes remain on disk.'; ok OK
+fi
+if [ "$action" = reset ]; then
+    [ ! -f "$state" ] || fail 'Cannot reset during an upload.'
+    root=$lock/userdata
+    require_layout "$dev"
+    fs_offset=67108864
+    event INFO "Factory reset: mounting $dev at byte $fs_offset"
+    mkdir "$root"
+    loop=
+    cleanup() {
+        if grep -q " $root " /proc/self/mountinfo; then umount "$root"; fi
+        if [ -n "$loop" ]; then busybox losetup -d "$loop"; fi
+        rmdir "$root" "$lock"
+    }
+    trap cleanup EXIT
+    free=$(busybox losetup -f) || fail 'No free loop device.'
+    busybox losetup -o "$fs_offset" "$free" "$dev" || fail 'Cannot attach userdata.'
+    loop=$free
+    mount -t f2fs -o nodev,nosuid,noexec "$loop" "$root" || fail 'Cannot mount F2FS userdata.'
+    [ -f "$root/lower.erofs" ] && [ ! -L "$root/lower.erofs" ] || fail 'Unexpected Alpine base image.'
+    for dir in upper work; do
+        [ ! -L "$root/$dir" ] && { [ ! -e "$root/$dir" ] || [ -d "$root/$dir" ]; } || fail 'Unexpected overlay layout.'
+    done
+    # The persistent initramfs recreates both directories on the next boot.
+    event WARNING 'Removing overlay upper and work directories'
+    rm -rf "$root/upper" "$root/work" || fail 'Overlay reset incomplete.'
+    event INFO 'Flushing disk buffers and unmounting userdata'
+    sync
+    umount "$root" || fail 'Cannot unmount userdata.'
+    event SUCCESS 'Factory reset complete'; ok OK
+fi
+save() {
+    echo "$part $size $offset $dtbsize $compression $started" > "$lock/next"
+    mv "$lock/next" "$state"
+}
+if [ "$action" = begin ]; then
+    [ ! -f "$state" ] || fail 'Another upload is active.'
+    part=${HTTP_X_PART:-}; size=${HTTP_X_SIZE:-}
+    dtbsize=0; offset=0
+    number "$size" || fail 'Invalid size.'
+    compression=${HTTP_X_COMPRESSION:-raw}
+    case $compression in
+        raw) ;;
+        zstd)
+            [ "$size" -gt 0 ] && [ "$size" -le 201326592 ] || fail 'Compressed upload exceeds 192 MiB. Upload the raw file instead.'
+            awk -v size="$size" '/^MemAvailable:/ {exit !($2*1024 > size+134217728)}' /proc/meminfo || fail 'Insufficient RAM. Upload the raw file instead.';;
+        *) fail 'Unsupported compression.';;
+    esac
+    case $part in
+        kernel)
+            require_layout "$dev"
+            dtbsize=${HTTP_X_DTB_SIZE:-}
+            { [ "$compression" = zstd ] || { [ "$size" -ge 64 ] && [ "$size" -le 66584576 ]; }; } &&
+            number "$dtbsize" && [ "$dtbsize" -ge 40 ] && [ "$dtbsize" -le 12800 ] || fail 'Check the Image and DTB sizes.';;
+        image) [ "$compression" = zstd ] || [ "$size" = 3907452928 ] || fail 'Incorrect eMMC image size.';;
+        *) fail 'Invalid target.';;
+    esac
+    rm -f "$archive"
+    started=$(clock)
+    save
+    event INFO "Starting $part installation on $dev ($compression, $size bytes)"
+    event INFO "File: $(filename "${HTTP_X_FILENAME:-$part}")"
+    if [ "$part" = kernel ]; then
+        event INFO "DTB: $(filename "${HTTP_X_DTB_FILENAME:-oc200.dtb}") ($dtbsize bytes)"
+    else
+        event WARNING 'Full eMMC write replaces the system and user data'
+    fi
+    ok OK
+fi
+[ -f "$state" ] && read -r part size offset dtbsize compression started < "$state" &&
+    [ "$part" = "${HTTP_X_PART:-}" ] || fail 'Invalid upload.'
+case $part in kernel) base=1024; limit=66584576;; dtb) base=896;; image) base=0; limit=3907452928;; *) exit 1;; esac
+if [ "$action" = chunk ]; then
+    length=$((size-offset)); [ "$length" -le 4194304 ] || length=4194304
+    [ "$length" -gt 0 ] && [ "${CONTENT_LENGTH:-}" = "$length" ] && [ "${HTTP_X_OFFSET:-}" = "$offset" ] || fail 'Invalid offset or length.'
+    data=$lock/data
+    head -c "$length" > "$data" && [ "$(wc -c < "$data")" -eq "$length" ] || fail 'Incomplete upload.'
+    if [ "$compression" = zstd ]; then
+        dd if="$data" of="$archive" bs=4194304 seek=$((offset/4194304)) 2>/dev/null || fail 'Cannot stage upload in RAM.'
+        offset=$((offset+length)); save; progress Uploading "$offset" "$size"; ok "$offset"
+    fi
+fi
+check_header() {
+        case $part in
+            kernel) [ "$(hex 56 4)" = 41524d64 ] || fail 'Invalid ARM64 Image.';;
+            dtb) [ "$(hex 0 8)" = "$(printf 'd00dfeed%08x' "$size")" ] || fail 'Invalid DTB.';;
+            image) require_layout "$data"
+                [ "$(hex 458752 4)" = d00dfeed ] &&
+                [ "$(hex 524344 4)" = 41524d64 ] || fail 'Unexpected OC200 image layout.';;
+        esac
+}
+if [ "$action" = chunk ]; then
+    if [ "$offset" = 0 ]; then check_header; fi
+    # All three starts and every chunk offset are 64 KiB aligned.
+    [ -b "$dev" ] || fail 'eMMC device not found.'
+    dd if="$data" of="$dev" bs=65536 seek=$((base/128+offset/65536)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write to eMMC.'
+    offset=$((offset+length)); save; progress Writing "$offset" "$size"; ok "$offset"
+fi
+[ "$offset" = "$size" ] || fail 'Upload incomplete.'
+if [ "$compression" = zstd ]; then
+    event INFO 'Upload complete. Checking decompressed size and header'
+    data=$lock/data
+    decode() { zstd -qdc "$archive"; }
+    decoded=$(decode | head -c $((limit+1)) | wc -c) || fail 'Invalid or oversized Zstandard stream.'
+    [ "$decoded" -ge 64 ] && [ "$decoded" -le "$limit" ] || fail 'Invalid decoded size.'
+    [ "$part" != image ] || [ "$decoded" = "$limit" ] || fail 'Incorrect eMMC image size.'
+    # Stopping the decoder after the prefix can cause an expected SIGPIPE.
+    (set +o pipefail; decode 2>/dev/null | head -c 1048576 > "$data") || fail 'Cannot read header.'
+    check_header
+    [ -b "$dev" ] || fail 'eMMC device not found.'
+    event INFO "Decompressing $part to $dev at LBA $base ($decoded bytes)"
+    started=$(clock)
+    # Report only completed writes, never bytes merely read from the decoder.
+    write_stream() {
+        written=0
+        while [ "$written" -lt "$decoded" ]; do
+            count=$((decoded-written))
+            [ "$count" -le 16777216 ] || count=16777216
+            head -c "$count" > "$data" || return 1
+            [ "$(stat -c %s "$data")" = "$count" ] || return 1
+            dd if="$data" of="$dev" bs=65536 seek=$((base/128+written/65536)) conv=notrunc,fsync 2>/dev/null || return 1
+            written=$((written+count))
+            progress Writing "$written" "$decoded"
+        done
+    }
+    decode | write_stream || fail 'Cannot write decoded image.'
+    rm -f "$archive"
+    compression=raw
+fi
+event SUCCESS "$part written and synced"
+if [ "$part" = kernel ]; then
+    event INFO 'Waiting for DTB'
+    started=$(clock)
+    part=dtb; size=$dtbsize; offset=0; save
+else
+    rm "$state"
+    event SUCCESS 'Installation complete'
+fi
+ok OK

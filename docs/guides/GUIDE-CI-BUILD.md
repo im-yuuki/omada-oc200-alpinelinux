@@ -1,7 +1,10 @@
 # Build OC200 firmware in GitHub Actions
 
-On the repository's **Actions** tab, select **Build OC200 firmware → Run
-workflow**. The workflow is manual-only. The firmware is always attached to
+Pushes to `main` that change `build/ci/`, `build/kernel/` or
+`.github/workflows/firmware.yml` trigger a firmware build. Shared kernel changes
+also trigger the [RAM recovery workflow](../../build/recovery/README.md#build).
+For a manual build, select **Actions → Build OC200 firmware → Run workflow**.
+The firmware is always attached to
 the run as an artifact. Tick **Upload to GitHub Releases as a new prerelease**
 to publish the same files under a run-specific tag. Publishing works only
 from the default branch and never marks the build as the latest

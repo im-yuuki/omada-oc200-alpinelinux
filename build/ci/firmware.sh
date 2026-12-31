@@ -58,6 +58,7 @@ for symbol in ARCH_MVEBU BLK_DEV_INITRD DEVTMPFS MSDOS_PARTITION PROC_FS SYSFS T
 done
 grep -Fxq "CONFIG_INITRAMFS_SOURCE=\"$work/erofs-initramfs.cpio\"" "$out/.config"
 "${kmake[@]}" -j"$jobs" Image marvell/armada-3720-oc200.dtb
+sh "$bundle/check-spi.sh" firmware "$out/arch/arm64/boot/dts/marvell/armada-3720-oc200.dtb"
 
 # BusyBox modprobe expects this directory even with all board drivers built in.
 sudo mkdir -p "$work/rootfs/lib/modules/$(cat "$out/include/config/kernel.release")"

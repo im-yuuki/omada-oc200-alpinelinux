@@ -13,7 +13,7 @@ Download the **OC200 RAM recovery** asset `oc200-recovery.bin` from
 [Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases).
 Put only that file in your TFTP server's root directory. If using an Actions
 artifact, extract the ZIP first. For build instructions see the
-[recovery branch](https://github.com/im-yuuki/omada-oc200-alpinelinux/blob/recovery/build/recovery/README.md).
+[recovery build guide](../../build/recovery/README.md#build).
 
 Keep the [firmware files](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases/latest)
 on the computer running your browser. Check that `build-manifest.json` lists

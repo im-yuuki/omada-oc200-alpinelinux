@@ -4,7 +4,7 @@ The OC200 stores U-Boot and board identity on a separate 1 MiB SPI-NOR chip.
 Linux, its DTB and the persistent root live on eMMC. These are separate update
 targets. Routine firmware installation must leave SPI-NOR untouched.
 
-| Property | `main` | `recovery` |
+| Property | Persistent firmware | RAM recovery |
 | --- | --- | --- |
 | Build entry point | `build/ci/firmware.sh` | `build/recovery/image.sh` |
 | Kernel input | `build/kernel/oc200-alpine-full.config` | `build/recovery/recovery.config` |
@@ -20,18 +20,19 @@ trusted maintenance network; SSH clients have root access to the entire NOR.
 
 ## Preserve the separation
 
-Both builds copy the DTS from the same relative path on **different branches**.
-Port shared fixes selectively. Keep the branch-specific SPI0 node, kernel input
-and post-`olddefconfig` checks together. Never pair a kernel with another
-branch's DTB. The generic SPI core alone does not drive the Armada controller.
+Both images build from `main` and share `build/kernel/armada-3720-oc200.dts`.
+The shared DTS disables SPI0. Only the recovery build appends
+`build/recovery/spi-nor.dtsi` to its private kernel source copy. Keep the
+kernel inputs and post-`olddefconfig` checks separate. Both builds run
+`build/kernel/check-spi.sh` on their compiled DTB. Never swap DTBs.
 
-On `main`, disable `MTD`, `MTD_BLOCK`, `MTD_SPI_NOR`, `SPI_ARMADA_3700` and
+In persistent firmware, disable `MTD`, `MTD_BLOCK`, `MTD_SPI_NOR`, `SPI_ARMADA_3700` and
 `SPI_SPIDEV`. Also exclude `/dev/mem`, `/dev/port`, userspace GPIO control,
 loadable modules and kexec to reduce privileged userspace access. Keep pinctrl,
 GPIO keys, evdev and GPIO LEDs built in. The reset listener reads `KEY_RESTART`
 through evdev. It does not need `/dev/gpiochip*` or GPIO sysfs export.
 
-On `recovery`, require `MTD`, `MTD_BLOCK`, `MTD_SPI_NOR`, 4 KiB erase support
+In recovery, require `MTD`, `MTD_BLOCK`, `MTD_SPI_NOR`, 4 KiB erase support
 and `SPI_ARMADA_3700`. The operator can use `mtd_debug` or `flashcp` in a root
 shell. Web uploads target `/dev/mmcblk0` only. Reset removes `upper/` and
 `work/` from F2FS at offset 64 MiB. Preserve `lower.erofs`, boot slots,
@@ -46,9 +47,9 @@ eMMC hardware boot areas, RPMB and NOR during reset.
    `spi@10600` and its children. For recovery inspect the build's
    `out/arch/arm64/boot/dts/marvell/armada-3720-oc200.dtb` before packing.
 3. On hardware, inspect `/proc/mtd` and `/dev/mtd*` without writing. Expect no
-   MTD devices on `main`. Recovery should report the NOR as `mtd0`, with
+   MTD devices in persistent firmware. Recovery should report the NOR as `mtd0`, with
    `/dev/mtd0`, `/dev/mtd0ro` and `/dev/mtdblock0`. QEMU virt cannot verify
-   the physical chip. Check the reset button and LED separately on `main`.
+   the physical chip. Check the reset button and LED in persistent firmware.
 
 This limits direct access from the running Linux firmware. It does not enforce
 verified boot or hardware write protection. Privileged userspace can still
