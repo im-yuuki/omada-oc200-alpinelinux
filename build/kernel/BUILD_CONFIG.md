@@ -54,13 +54,14 @@ interfaces. The physical reset button uses GPIO keys and evdev independently.
 
 USB cellular modems can use QMI or MBIM via `cdc-wdm`, or expose network
 interfaces via CDC NCM, ECM or RNDIS. Option, Qualcomm and Sierra drivers also
-provide serial ports. The separate Linux WWAN core and PPP are disabled, so
-PPP-only modems need a kernel change. Install `libqmi`, `libmbim` or
+provide serial ports. The Linux WWAN core and asynchronous serial PPP are
+built in. Install `ppp` for serial PPP, or `libqmi`, `libmbim` and
 `usb-modeswitch` as appropriate for the device.
 
 USB Bluetooth supports Classic and LE, including RFCOMM and BNEP. Install
 `bluez` and `bluez-openrc` to manage adapters. Check the chipset and firmware
-requirements; the MediaTek-specific btusb option is disabled.
+requirements. MediaTek USB initialization is built in; adapters may also
+require firmware from `linux-firmware-mediatek`.
 
 Peripheral firmware and management tools are installed separately. For Wi-Fi,
 install `iw`, `wireless-regdb`, a client such as `wpa_supplicant` and the
