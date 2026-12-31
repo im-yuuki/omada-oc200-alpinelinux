@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 import struct
-import subprocess
 from pathlib import Path
 
 from upstream import digest
@@ -15,8 +14,8 @@ SECTORS = 7_631_744
 DTB_LBA = 0x380
 DTB_SECTORS = 0x19
 KERNEL_LBA = 0x400
-P1_LBA = 0x20000
-P2_LBA = 0x40000
+STORE_LBA = 0x20000
+HEADER = b"OC200F2FS1".ljust(SECTOR, b"\0")
 
 
 def copy_payload(image, path, lba):
@@ -30,16 +29,6 @@ def copy_payload(image, path, lba):
                 image.write(chunk)
 
 
-def verify_mbr(image):
-    image.seek(0)
-    mbr = image.read(SECTOR)
-    expected = [(0x83, P1_LBA, P2_LBA - P1_LBA), (0x83, P2_LBA, SECTORS - P2_LBA),
-                (0, 0, 0), (0, 0, 0)]
-    entries = [struct.unpack_from("<B3xII", mbr, 450 + 16 * n) for n in range(4)]
-    if mbr[510:] != b"\x55\xaa" or entries != expected:
-        raise ValueError("assembled image has an unexpected MBR layout")
-
-
 def verify_payload(image, path, lba):
     image.seek(lba * SECTOR)
     with path.open("rb") as source:
@@ -51,9 +40,8 @@ def verify_payload(image, path, lba):
 def assemble(args):
     parts = (
         ("dtb", args.dtb, DTB_LBA, DTB_SECTORS, False),
-        ("kernel", args.kernel, KERNEL_LBA, P1_LBA - KERNEL_LBA, False),
-        ("rootfs", args.rootfs, P1_LBA, P2_LBA - P1_LBA, False),
-        ("userdata", args.userdata, P2_LBA, SECTORS - P2_LBA, True),
+        ("kernel", args.kernel, KERNEL_LBA, STORE_LBA - KERNEL_LBA, False),
+        ("userdata", args.userdata, STORE_LBA, SECTORS - STORE_LBA, True),
     )
     components = {}
     for name, path, start, sectors, exact in parts:
@@ -73,19 +61,19 @@ def assemble(args):
         if kernel.read(64)[56:60] != b"ARM\x64":
             raise ValueError("expected an uncompressed ARM64 Linux Image")
 
-    with args.image.open("xb") as image:
+    components["rootfs"] = {"filesystem": "userdata", "path": "/lower.erofs",
+                            "bytes": args.rootfs.stat().st_size, "sha256": digest(args.rootfs)}
+    with args.image.open("x+b") as image:
         image.truncate(SECTORS * SECTOR)
-    subprocess.run(
-        ["sfdisk", "--no-reread", "--no-tell-kernel", str(args.image)],
-        input=f"label: dos\nunit: sectors\n\n"
-              f"start={P1_LBA}, size={P2_LBA - P1_LBA}, type=83\n"
-              f"start={P2_LBA}, size={SECTORS - P2_LBA}, type=83\n",
-        text=True, check=True,
-    )
-    with args.image.open("r+b") as image:
-        verify_mbr(image)
+        image.write(HEADER)
         for _, path, start, _, _ in parts:
             copy_payload(image, path, start)
+        image.seek(0)
+        if image.read(SECTOR) != HEADER:
+            raise ValueError("invalid partitionless layout marker")
+        image.seek(STORE_LBA * SECTOR + 1024)
+        if image.read(4) != struct.pack("<I", 0xF2F52010):
+            raise ValueError("missing F2FS superblock at 64 MiB")
         for _, path, start, _, _ in parts:
             verify_payload(image, path, start)
     if args.image.stat().st_size != SECTORS * SECTOR:
@@ -93,6 +81,7 @@ def assemble(args):
 
     manifest = {
         "build_commit": args.commit,
+        "layout": "OC200F2FS1",
         "upstream": json.loads(args.upstream.read_text()),
         "sector_bytes": SECTOR,
         "image": {"file": args.image.name, "bytes": SECTORS * SECTOR,

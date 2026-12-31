@@ -6,17 +6,17 @@ AR8236** board, not an Omada Controller upgrade or an official TP-Link
 firmware. The tested unit reports **Product Version 1.0**; other revisions
 are not verified.
 
-- **Persistent Alpine:** a read-only EROFS base and writable F2FS overlay on
-  eMMC. Configuration and packages installed with `apk` survive reboot.
+- **Persistent Alpine:** one F2FS filesystem on partitionless eMMC holds
+  `lower.erofs` and the writable overlay. Factory reset clears the overlay.
 - **Linux 7.3 LTS** with the drivers the board needs built in.
 - **Two Ethernet ports:** `swp1` and `swp2`, 10/100 Mbps, separate by default.
   They can be bridged, with VLAN support.
 
 ## Get the firmware
 
-Download the newest build from [Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases). The current one has
-Alpine 3.25.1 and Linux 7.3.11. Builds pass automated checks but are not tested
-on a board before release.
+Download a build from [Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases).
+Look for `"layout": "OC200F2FS1"` in `build-manifest.json` for the partitionless
+layout. Builds pass automated checks but are not tested on a board before release.
 
 To build it yourself, open **Actions → Build OC200 firmware → Run workflow**.
 See the [build guide](docs/guides/GUIDE-CI-BUILD.md).

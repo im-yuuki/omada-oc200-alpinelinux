@@ -24,14 +24,15 @@ it has not been confirmed on an OC200. Install the kernel
 and DTB from the same build: 7.3 also changes the USB nodes in the DTB.
 Compatibility with future Linux releases is not guaranteed:
 the workflow fails instead of silently skipping patches, switching kernels,
-or packaging a DTB, kernel or rootfs that exceeds the boot/partition
+or packaging a DTB, kernel or filesystem that exceeds the fixed image
 limits. To adapt to an upstream change, use the error and resolved version in
 the run log.
 
 The main artifact is `oc200-alpine-*-linux-*-emmc.img.zst`, a compressed eMMC
-**user-area** image with an embedded persistent initramfs, EROFS `rootfs` and
-F2FS `userdata` (OverlayFS). The two backing filesystems are mounted in the
-initramfs and do not require dedicated mount points in the Alpine root.
+**user-area** image with an embedded persistent initramfs. `sload.f2fs` puts
+the EROFS base file and both OverlayFS directories in a single F2FS filesystem
+starting 64 MiB into the disk. There is no partition table. The manifest's
+`rootfs.path` within `components` refers to the file inside `userdata`.
 The initramfs mounts `/sys` before starting Alpine.
 The archive also contains a separate compressed
 ARM64 `Image`, `oc200.dtb`, `kernel.config`, `alpine-packages.txt`,
@@ -41,7 +42,7 @@ ARM64 `Image`, `oc200.dtb`, `kernel.config`, `alpine-packages.txt`,
 ## Boot and safety
 
 These builds are not board-tested or a vendor firmware update package. The
-full eMMC image replaces both existing partitions, including userdata. It
+full eMMC image replaces the previous layout, including userdata. It
 contains no SPI-NOR, bootloader, eMMC boot partition, or RAM recovery image.
 Read [the recovery guide](GUIDE-RECOVERY.md) before any device operation.
 

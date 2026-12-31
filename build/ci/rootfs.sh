@@ -65,6 +65,12 @@ target /bin/sh -ec '
 '
 
 mkdir -p "$early"/{bin,dev,lower,state,newroot}
+for applet in head losetup mount switch_root; do
+    target /bin/busybox.static --list | grep -Fx "$applet" >/dev/null || {
+        echo "Missing initramfs applet: $applet" >&2
+        exit 1
+    }
+done
 mknod -m 600 "$early/dev/console" c 5 1
 install -m 755 "$here/init" "$early/init"
 install -m 755 "$root/bin/busybox.static" "$early/bin/busybox"

@@ -36,7 +36,7 @@ cp "$bundle/oc200-alpine-full.config" "$out/.config"
 kmake=(make -C "$src" O="$out" ARCH=arm64 "CC=${KERNEL_CC:-ccache gcc}")
 "${kmake[@]}" olddefconfig
 for symbol in ARCH_MVEBU BLK_DEV_INITRD DEVTMPFS MSDOS_PARTITION PROC_FS SYSFS TMPFS IPV6 \
-    MMC MMC_BLOCK MMC_SDHCI MMC_SDHCI_PLTFM MMC_SDHCI_XENON EROFS_FS EROFS_FS_ZIP \
+    MMC MMC_BLOCK MMC_SDHCI MMC_SDHCI_PLTFM MMC_SDHCI_XENON BLK_DEV_LOOP EROFS_FS EROFS_FS_ZIP \
     F2FS_FS F2FS_FS_XATTR F2FS_FS_SECURITY OVERLAY_FS ZRAM ZRAM_BACKEND_LZO \
     NET_DSA_AR8236 NET_DSA_TAG_QCA MVNETA MVMDIO SERIAL_MVEBU_CONSOLE \
     LEDS_GPIO LEDS_TRIGGER_DISK KEYBOARD_GPIO PREEMPT_LAZY; do
@@ -48,10 +48,12 @@ grep -Fxq "CONFIG_INITRAMFS_SOURCE=\"$work/erofs-initramfs.cpio\"" "$out/.config
 
 # BusyBox modprobe expects this directory even with all board drivers built in.
 sudo mkdir -p "$work/rootfs/lib/modules/$(cat "$out/include/config/kernel.release")"
-sudo mkfs.erofs -z lz4hc,12 -L rootfs "$work/rootfs.erofs" "$work/rootfs" | tail -12
-truncate -s "$(( (7631744 - 262144) * 512 ))" "$work/userdata.f2fs"
+mkdir -p "$work/store/upper" "$work/store/work"
+sudo mkfs.erofs -z lz4hc,12 -L rootfs "$work/store/lower.erofs" "$work/rootfs" | tail -12
+fsck.erofs "$work/store/lower.erofs"
+truncate -s "$(( (7631744 - 131072) * 512 ))" "$work/userdata.f2fs"
 mkfs.f2fs -f -l userdata "$work/userdata.f2fs"
-fsck.erofs "$work/rootfs.erofs"
+sload.f2fs -f "$work/store" "$work/userdata.f2fs"
 fsck.f2fs -f "$work/userdata.f2fs"
 check_fs() {
     local path=$1 type=$2 label=$3
@@ -61,7 +63,7 @@ check_fs() {
         exit 1
     fi
 }
-check_fs "$work/rootfs.erofs" erofs rootfs
+check_fs "$work/store/lower.erofs" erofs rootfs
 check_fs "$work/userdata.f2fs" f2fs userdata
 
 image="$work/$name-emmc.img"
@@ -71,7 +73,7 @@ cp "$dtb" "$dist/oc200.dtb"
 cp "$out/.config" "$dist/kernel.config"
 cp "$work/alpine-packages.txt" "$dist/alpine-packages.txt"
 python3 "$here/image.py" --commit "$(git -C "$repo" rev-parse HEAD)" --upstream "$upstream" \
-    --dtb "$dtb" --kernel "$kernel" --rootfs "$work/rootfs.erofs" \
+    --dtb "$dtb" --kernel "$kernel" --rootfs "$work/store/lower.erofs" \
     --userdata "$work/userdata.f2fs" --image "$image" --manifest "$dist/build-manifest.json"
 
 zstd -T2 -10 "$image" -o "$dist/$(basename "$image").zst"

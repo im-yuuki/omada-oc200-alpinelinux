@@ -33,7 +33,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential bc bison flex libelf-dev libssl-dev openssl pkg-config ccache \
-            cpio erofs-utils f2fs-tools jq python3-yaml fdisk zstd
+            cpio erofs-utils f2fs-tools jq python3-yaml zstd
       - name: Resolve upstream releases
         id: upstream
         run: |
@@ -99,4 +99,4 @@ jobs:
             dist/kernel.config dist/alpine-packages.txt dist/build-manifest.json dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "OC200 CI: Alpine $ALPINE_VERSION / Linux $LINUX_VERSION" \
-            --notes "Automated build from $GITHUB_SHA. Build-time checks passed; not tested on hardware. The full eMMC user-area image replaces both partitions."
+            --notes "Automated build from $GITHUB_SHA. Build-time checks passed; not tested on hardware. Partitionless OC200F2FS1 layout. A full flash erases existing data. Use recovery with OC200F2FS1 support."

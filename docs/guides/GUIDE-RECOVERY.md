@@ -1,5 +1,21 @@
 # OC200 recovery and installation guide
 
+## Partitionless installation and factory reset
+
+Use the [single-file RAM recovery](https://github.com/im-yuuki/omada-oc200-alpinelinux/blob/recovery/build/recovery/README.md)
+with `OC200F2FS1` support. Older web writers expect an MBR and cannot install
+this layout. The single-file recovery has passwordless root SSH and an open
+web UI. Boot it on a trusted network.
+
+1. Back up your files off-board. Changing the layout requires **Full eMMC**
+   and erases existing data. A kernel-only update leaves an old disk partitioned.
+2. Select the `.img.zst` or raw `.img` in recovery. Reboot after completion.
+   Do not restore an old kernel on the new layout: its initramfs expects p1/p2.
+3. Factory reset removes only `upper/` and `work/`. It preserves `lower.erofs`,
+   DTB, kernel and SPI-NOR. The next boot restores the default Alpine login.
+
+## Alternative: older RAM recovery over SSH
+
 Two ways to boot over TFTP without writing the kernel or DTB to eMMC:
 
 - **Trial boot:** a new kernel with the Alpine system already on eMMC. Use it
@@ -77,7 +93,7 @@ its data as usual, but does not change the installed kernel or DTB.
 ```text
 tftpboot 0x05000000 oc200-linux-7.3.11-Image
 tftpboot 0x04f00000 oc200.dtb
-setenv bootargs 'console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 root=/dev/mmcblk0p1 rootwait rw'
+setenv bootargs 'console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 rdinit=/init rw'
 booti 0x05000000 - 0x04f00000
 ```
 
@@ -102,7 +118,7 @@ trusted network because the password is public. Check that nothing on eMMC is
 mounted; this must print nothing:
 
 ```sh
-ssh root@<board-ip> 'grep mmcblk0p /proc/mounts'
+ssh root@<board-ip> 'grep mmcblk0 /proc/mounts; losetup -a | grep mmcblk0'
 ```
 
 ## Step 4 — write to eMMC
@@ -143,7 +159,7 @@ ssh root@<board-ip> 'dd of=/dev/mmcblk0 bs=512 seek=896 conv=fsync' < old-boot.b
 
 ### Install the full image
 
-This replaces both partitions and **erases all data on them**. Use it for a
+This replaces the eMMC layout and **erases all user data**. Use it for a
 first installation or to get the new Alpine base system.
 
 ```sh

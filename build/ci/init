@@ -12,14 +12,24 @@ rescue() {
     rescue "cannot set devtmpfs device modes"
 
 n=0
-until [ -b /dev/mmcblk0p1 ] && [ -b /dev/mmcblk0p2 ]; do
-    [ "$n" -lt 60 ] || rescue "eMMC partitions not found"
+until [ -b /dev/mmcblk0 ]; do
+    [ "$n" -lt 60 ] || rescue "eMMC not found"
     "$BB" sleep 1
     n=$((n + 1))
 done
 
-"$BB" mount -t erofs -o ro /dev/mmcblk0p1 /lower || rescue "cannot mount EROFS"
-"$BB" mount -t f2fs /dev/mmcblk0p2 /state || rescue "cannot mount F2FS"
+# U-Boot reads fixed DTB and Image slots in the first 64 MiB.
+if [ "$("$BB" head -c 10 /dev/mmcblk0)" = OC200F2FS1 ]; then
+    store=$("$BB" losetup -f) || rescue "no free loop device"
+    "$BB" losetup -o 67108864 "$store" /dev/mmcblk0 || rescue "cannot map F2FS"
+    lower=/state/lower.erofs
+else
+    # A kernel-only update must still boot the old two-partition layout.
+    store=/dev/mmcblk0p2
+    lower=/dev/mmcblk0p1
+fi
+"$BB" mount -t f2fs "$store" /state || rescue "cannot mount F2FS"
+"$BB" mount -t erofs -o ro "$lower" /lower || rescue "cannot mount EROFS"
 "$BB" mkdir -p /state/upper /state/work || rescue "cannot create overlay directories"
 "$BB" mount -t overlay overlay \
     -o lowerdir=/lower,upperdir=/state/upper,workdir=/state/work /newroot ||
