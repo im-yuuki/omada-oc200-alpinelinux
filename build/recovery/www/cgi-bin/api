@@ -21,17 +21,6 @@ number() {
     case $1 in ''|*[!0-9]*|0?*) return 1;; esac
     [ ${#1} -le 10 ]
 }
-guard() {
-    [ -f /run/oc200-recovery ] && [ -b "$dev" ] &&
-    [ "$(cat "$sys/device/type")" = MMC ] && [ "$(cat "$sys/size")" = 7631744 ] &&
-    [ "$(cat "$sys/queue/logical_block_size")" = 512 ] && [ "$(cat "$sys/ro")" = 0 ] &&
-    awk 'END {exit (!NR || busy)} $3 ~ /^179:/ || /mmcblk/ {busy=1}' /proc/self/mountinfo &&
-    awk 'END {exit (!NR || busy)} NR>1 && $1 !~ /^\/dev\/zram[0-9]+$/ {busy=1}' /proc/swaps &&
-    for dir in "$sys"/holders "$sys"p*/holders; do
-        [ -d "$dir" ] || continue
-        [ -z "$(ls -A "$dir")" ] || return 1
-    done
-}
 acquire() {
     mkdir "$lock" 2>/dev/null || fail 'Device busy.' '409 Conflict'
     trap 'rm -f "$lock/data" "$lock/next"; rmdir "$lock"' EXIT
@@ -45,7 +34,6 @@ case ${REQUEST_METHOD:-}:$action in
         awk '{print "uptime",int($1)}' /proc/uptime
         awk '/^Mem(Total|Available):/ {print substr($1,1,length($1)-1),$2}' /proc/meminfo
         echo "storage $(cat "$sys/device/name" 2>/dev/null || echo —) $(cat "$sys/size" 2>/dev/null || echo 0)"
-        guard && echo 'safe yes' || echo 'safe no'
         if [ -f "$state" ]; then awk '{print "active",$1,$2,$3}' "$state"; fi
         for path in /sys/class/net/*; do
             n=${path##*/}; [ "$n" != lo ] || continue
@@ -79,7 +67,6 @@ case ${REQUEST_METHOD:-}:$action in
     *) fail 'Invalid request.';;
 esac
 
-[ -f /run/oc200-recovery ] || fail 'Recovery environment required.'
 if [ "$action" = reboot ]; then
     [ "${HTTP_X_CONFIRM:-}" = REBOOT ] && [ ! -f "$state" ] || fail 'Cannot reboot during an upload.'
     sync; headers '200 OK'; echo 'Rebooting...'; reboot -f; exit
@@ -88,11 +75,8 @@ if [ "$action" = cancel ]; then
     [ "${HTTP_X_CONFIRM:-}" = CANCEL ] || fail 'Invalid cancellation request.'
     rm -f "$state" "$archive"; event 'Upload cancelled'; ok OK
 fi
-guard || fail 'Unexpected eMMC layout, disk in use or read-only device.'
 if [ "$action" = reset ]; then
     [ ! -f "$state" ] || fail 'Cannot reset during an upload.'
-    [ -b "${dev}p2" ] && [ "$(cat "${sys}p2/start")" = 262144 ] &&
-    [ "$(cat "${sys}p2/size")" = 7369600 ] || fail 'Unexpected userdata partition.'
     root=$lock/userdata
     mkdir "$root"
     trap 'if grep -q " $root " /proc/self/mountinfo; then umount "$root"; fi; rmdir "$root" "$lock"' EXIT
@@ -160,7 +144,8 @@ check_header() {
 if [ "$action" = chunk ]; then
     if [ "$offset" = 0 ]; then check_header; fi
     # All three starts and every chunk offset are 64 KiB aligned.
-    guard && dd if="$data" of="$dev" bs=65536 seek=$((base/128+offset/65536)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write to eMMC.'
+    [ -b "$dev" ] || fail 'eMMC device not found.'
+    dd if="$data" of="$dev" bs=65536 seek=$((base/128+offset/65536)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write to eMMC.'
     offset=$((offset+length)); save; ok "$offset"
 fi
 [ "$offset" = "$size" ] || fail 'Upload incomplete.'
@@ -175,7 +160,8 @@ if [ "$compression" = zstd ]; then
     # Stopping the decoder after the prefix can cause an expected SIGPIPE.
     (set +o pipefail; decode 2>/dev/null | head -c 1048576 > "$data") || fail 'Cannot read header.'
     check_header
-    guard && decode | head -c "$decoded" | dd of="$dev" bs=65536 seek=$((base/128)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write decoded image.'
+    [ -b "$dev" ] || fail 'eMMC device not found.'
+    decode | head -c "$decoded" | dd of="$dev" bs=65536 seek=$((base/128)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write decoded image.'
     rm -f "$archive"
     compression=raw
 fi

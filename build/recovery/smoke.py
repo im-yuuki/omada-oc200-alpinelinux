@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise RuntimeError('No recovery UI')
             status = subprocess.check_output(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:18080/cgi-bin/api?status'])
             print(status.decode())
-            for field in (b'safe no', b'addr swp1 fd12:', b'addr swp2 172.16.0.100/24', b'addr swp2 fc00::100/64'):
+            for field in (b'kernel 7.3.11-oc200-recovery', b'addr swp1 fd12:', b'addr swp2 172.16.0.100/24', b'addr swp2 fc00::100/64'):
                 if field not in status:
                     raise RuntimeError(field)
             uid = subprocess.check_output([

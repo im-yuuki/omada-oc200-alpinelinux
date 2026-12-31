@@ -78,8 +78,10 @@ Choose a target and click Flash once:
 The writer checks sizes and headers and streams 4 MiB chunks. Compressed files
 up to 192 MiB are staged in RAM and decoded once to validate the output size,
 then decoded to disk. For larger files decompress on the computer first.
-There is no manifest, SHA-256 or readback step. Only the 7,631,744-sector eMMC
-layout is supported. The writer only opens `/dev/mmcblk0` (eMMC user area).
+There is no manifest, SHA-256 or readback step. The writer does not preflight
+capacity, mounts or swap. Ensure the eMMC user area is unused and fits the CI
+image (7,631,744 sectors of 512 bytes). Trailing sectors remain untouched.
+The writer only opens `/dev/mmcblk0` (eMMC user area).
 The OC200 stores U-Boot on separate SPI-NOR. Neither web flash mode writes
 U-Boot. [Advanced SPI-NOR maintenance](BOOTLOADER.md) requires a root shell.
 Anyone with network access to passwordless SSH has that capability.

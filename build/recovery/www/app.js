@@ -22,9 +22,9 @@ function bytes(n) {
   const unit = n>=2**30 ? 3 : n>=2**20 ? 2 : n>=1024 ? 1 : 0
   return (n/1024**unit).toLocaleString('en',{maximumFractionDigits:2})+' '+['B','KiB','MiB','GiB'][unit]
 }
-function controls(safe,active) {
+function controls(active) {
   $('inputs').disabled = busy
-  $('reset').disabled = $('write').disabled = busy || active || !safe
+  $('reset').disabled = $('write').disabled = busy || !!active
   $('cancel').hidden = busy || !active
   $('backup').disabled = $('reboot').disabled = busy || active
 }
@@ -56,14 +56,14 @@ async function refresh() {
         node('span',`↓ ${bytes(rx)} ↑ ${bytes(tx)} · RX/TX errors: ${rxErr}/${txErr}`))
       row.title=mac; $('ports').append(row)
     }
-    const safe=value('safe')==='yes', active=value('active')
+    const active=value('active')
     $('connection').textContent='Connected · '+new Date().toLocaleTimeString('en')
     $('safety').textContent=active ? `Write in progress or incomplete: ${active}. Keep the device powered on.` :
-      safe ? 'Back up the boot area before flashing.' : 'Writes disabled. Check storage capacity, mounted partitions and the recovery environment.'
-    controls(safe,active)
+      ''
+    controls(active)
   } catch {
     $('connection').textContent='Status unavailable · Retrying…'
-    controls(false,false)
+    controls(false)
   } finally { polling=false }
 }
 for (const button of document.querySelectorAll('[data-view]')) {
@@ -100,7 +100,7 @@ function progress(text,fraction) {
 }
 $('reset').onclick=async()=>{
   if (busy || $('reset').disabled) return
-  busy=true; controls(false,false)
+  busy=true; controls(false)
   progress('Clearing overlay and work directories. Keep the device powered on.')
   try {
     await api('reset',{})
@@ -115,7 +115,7 @@ $('reset').onclick=async()=>{
 $('flash').onsubmit=async event=>{
   event.preventDefault()
   if (busy || $('write').disabled) return
-  busy=true; controls(false,false)
+  busy=true; controls(false)
   let started=false
   try {
     const part=$('mode').value, file=$('payload').files[0]
