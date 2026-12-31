@@ -42,7 +42,6 @@ daemon, share USB devices, mount network drives or apply traffic policies.
 | Embedded kernel configuration | `zcat /proc/config.gz` |
 | TCP, UDP and Unix socket diagnostics | `iproute2-ss` |
 | MACVLAN, IPVLAN, VXLAN, PPPoE | `iproute2`, `ppp-pppoe` |
-| FQ, FQ-CoDel, CAKE, HTB, ingress, u32, mirred and IFB | `iproute2-tc` |
 | TCP BBR | CUBIC remains the default; inspect `/proc/sys/net/ipv4/tcp_available_congestion_control` |
 | IPv4/IPv6 flow tables | `nftables`; configure flow offload explicitly |
 | NFSv3/v4 and SMB2/3 clients | `nfs-utils`, `cifs-utils`; insecure legacy SMB is disabled |
