@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resolve and verify the current upstream Linux and Alpine stable releases."""
+"""Resolve and verify the current Linux LTS and Alpine stable releases."""
 
 import argparse
 import hashlib
@@ -13,6 +13,8 @@ from urllib.request import urlopen
 
 ALPINE = "https://dl-cdn.alpinelinux.org/alpine"
 KERNEL = "https://cdn.kernel.org/pub/linux/kernel"
+# LTS series the OC200 patches are checked against; see kernel.org/category/releases.html
+LINUX_SERIES = "7.3"
 
 
 def read(url):
@@ -28,9 +30,12 @@ def resolve():
     import yaml
 
     linux_releases = json.loads(read("https://www.kernel.org/releases.json"))
-    kernel = linux_releases["latest_stable"]["version"]
-    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", kernel):
-        raise ValueError("invalid stable Linux version")
+    kernels = [r["version"] for r in linux_releases["releases"]
+               if re.fullmatch(rf"{re.escape(LINUX_SERIES)}(?:\.\d+)?", r["version"])
+               and not r["iseol"]]
+    if not kernels:
+        raise ValueError(f"kernel.org lists no supported Linux {LINUX_SERIES} release")
+    kernel = max(kernels, key=version_key)
     kernel_dir = f"{KERNEL}/v{kernel.split('.')[0]}.x"
     kernel_file = f"linux-{kernel}.tar.xz"
     sums = read(f"{kernel_dir}/sha256sums.asc").decode()

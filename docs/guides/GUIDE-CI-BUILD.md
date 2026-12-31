@@ -9,8 +9,8 @@ latest GitHub Release.
 
 ## Inputs and outputs
 
-The ARM64 runner resolves the latest stable (non-RC) upstream Linux release
-from kernel.org and the latest stable Alpine aarch64 minirootfs from Alpine's
+The ARM64 runner resolves the latest Linux 7.3 LTS release from kernel.org
+(`LINUX_SERIES` in [`upstream.py`](../../build/ci/upstream.py)) and the latest stable Alpine aarch64 minirootfs from Alpine's
 release metadata. It checks SHA-256 before using either archive, including on
 cache hits. The download cache is keyed by upstream digests; a separate
 `ccache` directory caches kernel compilation. Alpine packages are installed
@@ -19,7 +19,10 @@ enabled. Their versions, the resolved kernel config, source revision and
 payload hashes accompany each image.
 
 The build applies the OC200 patches from the repository, including AR8236
-MIB diagnostics. Compatibility with future Linux releases is not guaranteed:
+MIB diagnostics. Patches and drivers were build-checked with Linux 7.3.11;
+it has not been booted on an OC200. Beta 2 uses 6.18.59. Install the kernel
+and DTB from the same build: 7.3 also changes the USB nodes in the DTB.
+Compatibility with future Linux releases is not guaranteed:
 the workflow fails instead of silently skipping patches, switching kernels,
 or packaging a DTB, kernel or rootfs that exceeds the Beta 2 boot/partition
 limits. To adapt to an upstream change, use the error and resolved version in

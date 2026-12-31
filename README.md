@@ -22,7 +22,7 @@ Linux 6.18.59. Verify the decompressed image against the
 manifest already contains `oc200-patched.dtb`; no separate DTB write is needed.
 
 **Build from current source:** Open **Actions → Build OC200 firmware → Run
-workflow**. The job selects the latest stable Linux and Alpine releases at run
+workflow**. The job selects the latest Linux 7.3 LTS and stable Alpine releases at run
 time, verifies the source archive checksums, and attaches the compressed eMMC
 image, kernel, DTB, manifest and checksums to the run. The optional `publish`
 checkbox creates a separate GitHub prerelease from the default branch.

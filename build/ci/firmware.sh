@@ -31,13 +31,15 @@ done
 mkdir "$out"
 cp "$bundle/config/oc200.config" "$out/.config"
 "$src/scripts/config" --file "$out/.config" --set-str INITRAMFS_SOURCE "$work/erofs-initramfs.cpio"
+# The Beta 2 config uses PREEMPT_VOLUNTARY, which Linux 7.x no longer offers on arm64.
+"$src/scripts/config" --file "$out/.config" --disable PREEMPT_VOLUNTARY --enable PREEMPT_LAZY
 kmake=(make -C "$src" O="$out" ARCH=arm64 "CC=${KERNEL_CC:-ccache gcc}")
 "${kmake[@]}" olddefconfig
 for symbol in ARCH_MVEBU BLK_DEV_INITRD DEVTMPFS MSDOS_PARTITION PROC_FS SYSFS TMPFS IPV6 \
     MMC MMC_BLOCK MMC_SDHCI MMC_SDHCI_PLTFM MMC_SDHCI_XENON EROFS_FS EROFS_FS_ZIP \
     F2FS_FS F2FS_FS_XATTR F2FS_FS_SECURITY OVERLAY_FS ZRAM ZRAM_BACKEND_LZO \
     NET_DSA_AR8236 NET_DSA_TAG_QCA MVNETA MVMDIO SERIAL_MVEBU_CONSOLE \
-    LEDS_GPIO LEDS_TRIGGER_DISK KEYBOARD_GPIO; do
+    LEDS_GPIO LEDS_TRIGGER_DISK KEYBOARD_GPIO PREEMPT_LAZY; do
     grep -qx "CONFIG_$symbol=y" "$out/.config" ||
         { echo "Linux $linux is missing required CONFIG_$symbol=y" >&2; exit 1; }
 done
