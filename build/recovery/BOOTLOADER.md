@@ -2,6 +2,9 @@
 
 Recovery exposes the entire SPI-NOR through Linux MTD. Root can replace the
 whole chip with `flashcp` or work at any erase-block offset with `mtd_debug`.
+
+`/dev/mtdblock0` exposes the same flash as `/dev/mtd0` for tools that require
+a block device. Use `/dev/mtd0ro` for backups and `/dev/mtd0` for flashing.
 There is no sector allowlist, custom flasher or web endpoint for SPI-NOR.
 Anyone who can reach passwordless SSH has this access.
 
