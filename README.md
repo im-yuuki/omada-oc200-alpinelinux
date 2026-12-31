@@ -38,9 +38,10 @@ write SPI-NOR, the eMMC boot partitions or RPMB.
 
 ## Status
 
-Earlier builds lost about 3% of the frames sent by the board. Linux 7.3.11
-builds include a fix for the suspected cause, but no result on hardware has
-been recorded yet. See the
+As of 2026-12-31, the persistent firmware is considered **stable** on the
+tested OC200. Earlier builds lost about 3% of frames sent by the board.
+In a 10-second bidirectional TCP test, receivers measured 91.1 Mbps from the
+OC200 and 91.2 Mbps to it. Neither sender reported retransmissions. See the
 [Ethernet investigation](docs/notes/OC200_AR8236_IPERF_INVESTIGATION.md) and the
 [switch driver notes](docs/notes/OC200_AR8236_DSA.md).
 

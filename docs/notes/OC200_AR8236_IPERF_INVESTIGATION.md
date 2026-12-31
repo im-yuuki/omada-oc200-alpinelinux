@@ -1,17 +1,24 @@
 # OC200 AR8236 / iperf3 investigation
 
-Status: forward TCP retransmissions and asymmetric UDP loss reproduced on
-Beta 2 build #8 (2026-11-21). Earlier tests did not establish that the flow-bit
-change fixed forward throughput or that pause is the cause. See the latest
-runtime results below. The source bundle now includes an MIB diagnostics
-patch; it is not in the published build #8 image.
+Status (2026-12-31): the persistent firmware is considered stable on the
+tested OC200. The latest TCP run did not reproduce the earlier retransmissions.
 
-**2026-12-30:** the suspected cause is an MII/RGMII mismatch on the CPU link.
-A fix is included since the Linux 7.3.11 CI build; no hardware result is
-recorded yet. See
-[MII/RGMII mismatch](#miirgmii-mismatch--2026-12-30).
+## Bidirectional TCP result — 2026-12-31
 
-## Symptom
+The OC200 ran `iperf3 -c 192.168.12.3 --bidir` for 10 seconds. Both senders
+reported zero retransmissions in every interval.
+
+| Direction | Sender MiB | Sender Mbps | Receiver MiB | Receiver Mbps |
+| --- | ---: | ---: | ---: | ---: |
+| TX-C (from OC200) | 109 | 91.7 | 109 | 91.1 |
+| RX-C (to OC200) | 110 | 92.5 | 109 | 91.2 |
+
+The report did not identify the exact build or Ethernet port. CI builds since
+Linux 7.3.11 include a fix for the suspected [MII/RGMII mismatch](#miirgmii-mismatch--2026-12-30).
+This run cannot isolate the effect of that change or establish whether the
+asymmetric UDP loss seen on Beta 2 build #8 persists.
+
+## Original symptom
 
 The user's network uplink and other devices operate at 1 Gbps. The OC200 has an
 AR8236 10/100 switch, so its physical ceiling is 100 Mbps. Observed tests:

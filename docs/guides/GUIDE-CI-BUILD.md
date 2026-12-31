@@ -19,8 +19,10 @@ enabled. Their versions, the resolved kernel config, source revision and
 payload hashes accompany each image.
 
 The build applies the OC200 patches from the repository, including AR8236
-MIB diagnostics. Patches and drivers were build-checked with Linux 7.3.11;
-it has not been confirmed on an OC200. Install the kernel
+MIB diagnostics. Patches and drivers were build-checked with Linux 7.3.11.
+The persistent firmware is considered stable on the tested OC200 as of
+2026-12-31. The [Ethernet test report](../notes/OC200_AR8236_IPERF_INVESTIGATION.md)
+does not identify the exact build. Install the kernel
 and DTB from the same build: 7.3 also changes the USB nodes in the DTB.
 Compatibility with future Linux releases is not guaranteed:
 the workflow fails instead of silently skipping patches, switching kernels,
@@ -46,7 +48,7 @@ ARM64 `Image`, `oc200.dtb`, `kernel.config`, `alpine-packages.txt`,
 
 ## Boot and safety
 
-These builds are not board-tested or a vendor firmware update package. The
+CI does not test each build on hardware. These images are not vendor updates. The
 full eMMC image replaces the previous layout, including userdata. It
 contains no SPI-NOR, bootloader, eMMC boot partition, or RAM recovery image.
 Read [the recovery guide](GUIDE-RECOVERY.md) before any device operation.
