@@ -56,8 +56,8 @@ booti 0x05000000 - 0x04ff0000
 - **swp1:** use the DHCP address printed on serial, or check `ip addr show dev swp1` for DHCPv4 and SLAAC addresses.
 - **swp2:** set your computer to `172.16.0.22/24` and open `http://172.16.0.100/`. IPv6: `http://[fc00::100]/`.
 
-These addresses apply only in recovery. The installed system uses DHCP and
-SLAAC on both ports.
+Fresh firmware uses the same network defaults. Recovery SSH host keys are
+temporary and differ from those of the installed system.
 
 ## Write or reset
 

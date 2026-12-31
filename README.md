@@ -9,8 +9,11 @@ are not verified.
 - **Persistent Alpine:** one F2FS filesystem on partitionless eMMC holds
   `lower.erofs` and the writable overlay. Factory reset clears the overlay.
 - **Linux 7.3 LTS** with the drivers the board needs built in.
-- **Two Ethernet ports:** `swp1` and `swp2`, 10/100 Mbps, separate by default.
-  They can be bridged, with VLAN support.
+- **Two 10/100 Ethernet ports:** `swp1` uses DHCP and SLAAC. `swp2` has
+  `172.16.0.100/24` and `fc00::100/64` for direct access.
+- **Reset button:** release within 15 seconds to reboot. Holding for more
+  than 15 and up to 60 seconds erases the writable overlay on restart.
+  Hold longer than 60 seconds to cancel before releasing.
 
 ## Get the firmware
 

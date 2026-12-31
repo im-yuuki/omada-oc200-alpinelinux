@@ -53,8 +53,14 @@ Read [the recovery guide](GUIDE-RECOVERY.md) before any device operation.
 On a fresh image, log in as `root` with password `alpine` via serial
 (`ttyMV0`, 115200 8N1) or SSH. Change the default password with `passwd`
 before connecting the board to an untrusted network. SSH host keys are
-generated on the device, not included in the image. Both `swp` ports are
-configured for DHCP and SLAAC. Docker userspace is not bundled.
+generated on the device, not included in the image. `swp1` uses DHCPv4 and
+SLAAC. `swp2` uses static `172.16.0.100/24` and `fc00::100/64` without a
+gateway. Docker userspace is not bundled.
+
+The `reset-button` OpenRC service reads `KEY_RESTART` from the platform
+GPIO keys via evdev. See [button timings](GUIDE-NORMAL-BOOT.md#reset-button).
+Install the full image to get the listener, initramfs reset handler and network
+defaults together. Updating only the kernel leaves the installed rootfs intact.
 
 OpenRC uses `swclock` to restore the last saved shutdown time without probing
 an RTC. BusyBox `ntpd` runs as a client after networking starts, using Alpine's

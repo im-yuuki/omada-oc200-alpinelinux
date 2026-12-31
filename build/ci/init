@@ -30,6 +30,24 @@ else
 fi
 "$BB" mount -t f2fs "$store" /state || rescue "cannot mount F2FS"
 /bin/mount-erofs "$lower" || rescue "cannot mount EROFS"
+# The button service writes through OverlayFS. Move its request outside the
+# directories being erased so a power loss during cleanup can be retried.
+request=/state/upper/.oc200-factory-reset
+pending=/state/.oc200-reset-pending
+if [ -d /state/upper ] && [ ! -L /state/upper ] &&
+   [ -f "$request" ] && [ ! -L "$request" ] &&
+   [ "$("$BB" head -c 12 "$request")" = OC200F2FS1 ]; then
+    "$BB" mv -fT "$request" "$pending" || rescue "cannot stage reset"
+    "$BB" sync
+fi
+if [ -f "$pending" ] && [ ! -L "$pending" ] &&
+   [ "$("$BB" head -c 12 "$pending")" = OC200F2FS1 ]; then
+    echo 'OC200: clearing the writable root overlay'
+    "$BB" rm -rf /state/upper /state/work || rescue "cannot clear overlay"
+    "$BB" sync
+    "$BB" rm -f "$pending" || rescue "cannot complete reset"
+    "$BB" sync
+fi
 "$BB" mkdir -p /state/upper /state/work || rescue "cannot create overlay directories"
 "$BB" mount -t overlay overlay \
     -o lowerdir=/lower,upperdir=/state/upper,workdir=/state/work /newroot ||

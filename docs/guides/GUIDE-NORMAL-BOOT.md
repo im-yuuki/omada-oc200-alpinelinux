@@ -47,7 +47,9 @@ Never run `mmc write` or `sf write` from this prompt.
 
 ## Check the system
 
-Log in as `root` / `alpine` over serial, or SSH to the address from DHCP.
+Log in as `root` / `alpine` over serial or SSH. Use the DHCP lease on `swp1`
+or connect directly to `swp2` from a computer set to `172.16.0.22/24` and
+run `ssh root@172.16.0.100`. Change the initial password with `passwd`.
 
 ```sh
 uname -r                     # matches the installed kernel release
@@ -56,7 +58,8 @@ losetup -a                   # F2FS mapping starts at byte 67108864
 touch /etc/.probe && rm /etc/.probe   # /etc is writable
 rc-status -a                 # swclock, syslog, networking, sshd, ntpd and crond are started
 rc-update show shutdown      # killprocs is registered
-ip -br addr                  # a cabled swp1 or swp2 has a DHCP address
+ip addr                      # swp1: DHCP/SLAAC; swp2: 172.16.0.100/24 and fc00::100/64
+rc-service reset-button status
 free -m                      # zero swap on a fresh installation
 dmesg | grep -iE 'ar8236|mvneta|mmc'
 ```
@@ -68,3 +71,20 @@ To measure simultaneous transmit and receive throughput, run the
 [Ethernet test](../notes/OC200_AR8236_IPERF_INVESTIGATION.md).
 
 If the board does not boot, use the [recovery guide](GUIDE-RECOVERY.md).
+
+## Reset button
+
+Press and release Reset while the installed firmware's `reset-button` service
+is running. The action is selected only on release:
+
+| Hold time | Action |
+| --- | --- |
+| Up to and including 15 seconds | Reboot normally |
+| Over 15 seconds through 60 seconds | Factory reset and automatic restart |
+| Over 60 seconds | Cancel; no reboot or reset |
+
+For a factory reset, the service records the request and starts a normal
+reboot. The initramfs deletes `upper/` and `work/` before mounting OverlayFS.
+This erases settings, installed packages and personal files in the overlay.
+The base Alpine image, kernel, DTB and SPI-NOR are preserved. The default
+login returns. This button policy does not apply in U-Boot or RAM recovery.

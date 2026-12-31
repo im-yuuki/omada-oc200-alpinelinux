@@ -1,0 +1,11 @@
+#!/sbin/openrc-run
+description="OC200 physical reset button"
+command=/usr/sbin/oc200-reset-button
+command_background=true
+pidfile=/run/oc200-reset-button.pid
+
+depend() {
+    need localmount
+    after mdev
+    before networking
+}
