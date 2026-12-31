@@ -28,7 +28,7 @@ target /sbin/apk add --no-cache \
 # Verify the package's account setup without assigning numeric IDs ourselves.
 target /bin/busybox id chrony >/dev/null
 
-# Match Beta 2's documented initial login on serial and SSH.
+# Documented initial login on serial and SSH.
 printf '%s\n' 'root:alpine' | target /bin/busybox chpasswd
 install -m 755 "$here/zram" "$root/etc/init.d/zram"
 sed -i '/^[^#]*::respawn:.*\/getty[[:space:]]/d' "$root/etc/inittab"

@@ -7,7 +7,8 @@ runtime results below. The source bundle now includes an MIB diagnostics
 patch; it is not in the published build #8 image.
 
 **2026-12-30:** the suspected cause is an MII/RGMII mismatch on the CPU link.
-A fix is in the source bundle but has not been run on hardware. See
+A fix is included since the Linux 7.3.11 CI build; no hardware result is
+recorded yet. See
 [MII/RGMII mismatch](#miirgmii-mismatch--2026-12-30).
 
 ## Symptom
@@ -143,7 +144,7 @@ advertise gigabit; the switch hardware cannot do that.
 Relevant code:
 
 ```text
-release/beta2/kernel-repro/drivers/net/dsa/qca/ar8236.c
+build/kernel/drivers/net/dsa/qca/ar8236.c
 ```
 
 The setup path enables flow-related state on user ports, while the fixed CPU
@@ -249,7 +250,7 @@ Next steps:
 
 Measured without changing network settings. The board reported Linux
 `6.18.59 #8`, and exact-length readbacks of the kernel and DTB slots matched
-`release/beta2/build-manifest.json`. The route to `192.168.12.3` used `swp1`
+the [Beta 2 manifest](https://github.com/im-yuuki/omada-oc200-alpinelinux/blob/cdf3c9d5682dca7d435f62cc42e0082aac119584/release/beta2/build-manifest.json). The route to `192.168.12.3` used `swp1`
 directly; `swp1` was 100/full, MTU 1500, with RX/TX pause negotiated. The `eth0`
 conduit was 100/full, MTU 1502, QCA tagging, no negotiated pause. Both live
 fixed-link nodes had `speed` and `full-duplex` but no `pause` or `asym-pause`.

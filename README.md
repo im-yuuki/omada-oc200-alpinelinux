@@ -8,64 +8,50 @@ are not verified.
 
 - **Persistent Alpine:** a read-only EROFS base and writable F2FS overlay on
   eMMC. Configuration and packages installed with `apk` survive reboot.
-- **Two Ethernet ports:** `swp1` and `swp2` are exposed by the AR8236 Linux DSA
-  driver. They are 10/100 Mbps ports, not Gigabit.
-- **Recovery over serial and TFTP:** boot a separate Alpine environment in RAM
-  before writing to eMMC. The Beta 2 recovery image includes a flashing Web UI.
+- **Linux 7.3 LTS** with the drivers the board needs built in.
+- **Two Ethernet ports:** `swp1` and `swp2`, 10/100 Mbps, separate by default.
+  They can be bridged, with VLAN support.
 
-## Download or build
+## Get the firmware
 
-**Use the [Beta 2 reference release](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases/tag/beta2-data):**
-Download the eMMC image and separate RAM recovery files for Alpine 3.24.3 /
-Linux 6.18.59. Verify the decompressed image against the
-[Beta 2 manifest](release/beta2/build-manifest.json). The image matching that
-manifest already contains `oc200-patched.dtb`; no separate DTB write is needed.
+Download the newest build from [Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases). The current one has
+Alpine 3.25.1 and Linux 7.3.11. Builds pass automated checks but are not tested
+on a board before release.
 
-**Build from current source:** Open **Actions → Build OC200 firmware → Run
-workflow**. The job selects the latest Linux 7.3 LTS and stable Alpine releases at run
-time, verifies the source archive checksums, and attaches the compressed eMMC
-image, kernel, DTB, manifest and checksums to the run. The optional `publish`
-checkbox creates a separate GitHub prerelease from the default branch.
-See the [CI build guide](docs/guides/GUIDE-CI-BUILD.md) for local builds,
-artifact verification and first login. CI images are build-checked, not
-hardware-tested. Fresh images use the documented Beta 2 default login over
-serial and SSH. Change the default password before exposing the board to an
-untrusted network.
+To build it yourself, open **Actions → Build OC200 firmware → Run workflow**.
+See the [build guide](docs/guides/GUIDE-CI-BUILD.md).
 
-## Read before installing
+## Install
 
-**This is a raw eMMC user-area image. Do not upload it through the stock Omada
-firmware updater.** Installing the full image replaces the existing partitions
-and erases userdata. Back up your board, verify the image checksum, and confirm
-you can boot RAM recovery over serial and TFTP before writing anything.
+You need a serial adapter with a level shifter for the board's **2.5 V UART**,
+and a computer on the same network to serve files over TFTP.
 
-Start with the [recovery and installation guide](docs/guides/GUIDE-RECOVERY.md),
-then use the [normal boot guide](docs/guides/GUIDE-NORMAL-BOOT.md) for the
-eMMC boot sequence. Use a level shifter for the board's measured 2.5 V UART.
-The guides describe Beta 2, including some instructions for older payloads:
-use the manifest for exact component sizes and enter the expected checksum
-manually in the recovery Web UI. Keep the Beta 2 recovery environment on a
-trusted network because it uses a default SSH password.
+1. Back up the board. Installing the full image **erases the eMMC user area**.
+2. Follow the [recovery and installation guide](docs/guides/GUIDE-RECOVERY.md).
+   Try the new kernel over TFTP before writing it.
+3. Boot from eMMC with the [normal boot guide](docs/guides/GUIDE-NORMAL-BOOT.md).
+4. Log in as `root` with password `alpine` over serial or SSH, and change the
+   password with `passwd`.
 
-For CI images, use the matching manifest and CI first-login instructions.
-Stock U-Boot may need the documented manual boot settings. The separate
-SPI-NOR image is not part of normal installation. Do not write SPI-NOR,
-eMMC boot partitions or RPMB as part of installing Alpine.
+Do not upload the image through the stock Omada firmware updater, and do not
+write SPI-NOR, the eMMC boot partitions or RPMB.
 
-## Development status
+## Status
 
-On the tested board, TCP receive throughput approaches the 100 Mbps link
-limit, but transmit retransmissions and lower throughput remain unresolved.
-The current source adds switch counters via `ethtool -S` and a suspected fix
-that has not been tested on hardware. See the
-[Ethernet investigation](docs/notes/OC200_AR8236_IPERF_INVESTIGATION.md).
-When reporting a problem, include the board revision, the build or image hash,
-and the relevant serial or network logs. Remove device IDs and credentials
-from anything you share.
+Earlier builds lost about 3% of the frames sent by the board. Linux 7.3.11
+builds include a fix for the suspected cause, but no result on hardware has
+been recorded yet. See the
+[Ethernet investigation](docs/notes/OC200_AR8236_IPERF_INVESTIGATION.md) and the
+[switch driver notes](docs/notes/OC200_AR8236_DSA.md).
 
-The [firmware build scripts](build/ci/) fetch upstream inputs instead of
-vendoring them. The [board DTS and kernel patches](release/beta2/kernel-repro/)
-carry the OC200-specific changes. The board DTS derives from Marvell's Armada
-3720 reference work; the AR8236 port draws on TP-Link's vendor GPL sources.
-See the source file headers for attribution and licensing. There is no
-repository-wide license declaration.
+When reporting a problem, include the board revision, the release name, and the
+relevant serial or network logs. Remove device IDs and credentials first.
+
+## Source and licensing
+
+[`build/ci/`](build/ci/) builds the image from upstream Linux and Alpine.
+[`build/kernel/`](build/kernel/BUILD_CONFIG.md) has the board DTS, switch driver
+and kernel patches. The DTS derives from Marvell's Armada 3720 reference work;
+the AR8236 driver draws on TP-Link's vendor GPL sources. See the source file
+headers for attribution and licensing. There is no repository-wide license
+declaration.

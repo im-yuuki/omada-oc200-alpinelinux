@@ -3,7 +3,7 @@ set -euo pipefail
 
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
-bundle="$repo/release/beta2/kernel-repro"
+bundle="$repo/build/kernel"
 upstream=$(realpath "$1")
 downloads=$(realpath "$2")
 work=$(realpath -m "$3")
@@ -22,16 +22,16 @@ sudo bash "$here/rootfs.sh" "$downloads/$(jq -r .alpine.file "$upstream")" "$bra
 
 tar -xJf "$downloads/$(jq -r .linux.file "$upstream")" -C "$work"
 cp "$bundle/drivers/net/dsa/qca/"ar8236.[ch] "$src/drivers/net/dsa/qca/"
-cp "$bundle/board-dts/armada-3720-oc200.dts" "$src/arch/arm64/boot/dts/marvell/"
+cp "$bundle/armada-3720-oc200.dts" "$src/arch/arm64/boot/dts/marvell/"
 for patch in "$bundle"/patches/*.patch; do
     patch --batch --forward --fuzz=0 -p1 -d "$src" < "$patch" ||
         { echo "OC200 patch $(basename "$patch") needs updating for Linux $linux" >&2; exit 1; }
 done
 
 mkdir "$out"
-cp "$bundle/config/oc200.config" "$out/.config"
+cp "$bundle/oc200-alpine-full.config" "$out/.config"
 "$src/scripts/config" --file "$out/.config" --set-str INITRAMFS_SOURCE "$work/erofs-initramfs.cpio"
-# The Beta 2 config uses PREEMPT_VOLUNTARY, which Linux 7.x no longer offers on arm64.
+# The base config uses PREEMPT_VOLUNTARY, which Linux 7.x no longer offers on arm64.
 "$src/scripts/config" --file "$out/.config" --disable PREEMPT_VOLUNTARY --enable PREEMPT_LAZY
 kmake=(make -C "$src" O="$out" ARCH=arm64 "CC=${KERNEL_CC:-ccache gcc}")
 "${kmake[@]}" olddefconfig

@@ -1,57 +1,37 @@
-# OC200 kernel configuration workflow
+# OC200 kernel sources
 
-The tracked, comment-free configuration snapshot is:
+`build/ci/firmware.sh` combines these files with an upstream Linux tree. It
+does not use any other kernel source.
 
-```text
-build/kernel/oc200-alpine-full.config
-```
+| Path | Purpose |
+| --- | --- |
+| `oc200-alpine-full.config` | Input config; CI runs `olddefconfig` on it |
+| `armada-3720-oc200.dts` | Board DTS |
+| `drivers/net/dsa/qca/` | AR8236 DSA driver |
+| `patches/` | Changes to upstream files, applied in name order without fuzz |
 
-The exact resolved `.config` used to build the separately staged F2FS
-security-xattr kernel is preserved as
-`build/kernel/oc200-6.18.59-resolved.config`. The kernel output itself is
-staged in `not-retained/research/emmc-image/erofs-stage/`; intermediate kernel build
-directories are intentionally omitted from the Mac handoff and can be
-recreated from source/config if a later kernel rebuild is explicitly needed.
+Patches: AR8236 Kconfig and Makefile entries (0001, 0002), eMMC activity on the
+system LED (0003), DTB Makefile entry (0004), and MII support for Armada 3700
+in `mvneta` (0005).
 
-This file is the input configuration for future OC200 kernel builds. It is
-derived from the Alpine aarch64 LTS config and then receives the OC200
-overrides from `prepare_oc200_alpine_config.py`.
+The DTS uses MII for the switch link, so its DTB needs a kernel with patch
+0005. An older kernel rejects it and has no Ethernet.
 
-Before each build:
+## Changing the config
 
-1. Update `build/kernel/oc200-alpine-full.config` first.
-2. Copy it to the builder `.config` (the source copy is `build/kernel/oc200-alpine-full.config`).
-3. Run `olddefconfig`.
-4. Build with the persistent builder:
+Edit `oc200-alpine-full.config`. Drivers must be built in (`=y`): the image has
+no `/lib/modules` tree. CI sets the initramfs path and `PREEMPT_LAZY`, and fails
+if a required option is missing. Each build publishes its resolved config as
+`kernel.config`.
 
-```sh
-docker exec oc200-kernel-builder sh -c \
-  'make -C /src O=/build ARCH=arm64 \
-   CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image'
-```
+The kernel must fit between LBA `0x400` and `0x20000` (66,584,576 bytes), and
+the DTB in 25 sectors (12,800 bytes).
 
-The persistent image embeds `/build/erofs-initramfs.cpio` in the kernel. Build
-that archive first with `not-retained/research/alpine/3.24.3/erofs-initramfs/build.sh`, then
-run `olddefconfig` and verify `CONFIG_INITRAMFS_SOURCE` names the archive and
-`CONFIG_EROFS_FS=y`, `CONFIG_F2FS_FS=y`, `CONFIG_F2FS_FS_SECURITY=y`, and
-`CONFIG_LEDS_GPIO=y` before
-building. The kernel must remain smaller than the
-raw area from LBA `0x400` up to p1 at LBA `0x20000` (maximum `0x1fc00` sectors).
-ZRAM is also built in; the persistent OpenRC image activates one 512 MiB
-LZO-RLE compressed swap device in volatile RAM.
-Armada 37xx CPUFreq is built in for cpufreq sysfs reporting. The OC200 DSA
-user-port names are set in the board DTB as `swp1` and `swp2`.
-Build the board DTB from `arch/arm64/boot/dts/marvell/armada-3720-oc200.dts`
-when changing those labels, then stage the result as
-`not-retained/research/emmc-image/erofs-stage/oc200-6.18.59-swp-ports.dtb`.
+## Moving to another kernel series
 
-The expected release string is:
+Set `LINUX_SERIES` in `build/ci/upstream.py`, then check that the patches apply
+and compare the resolved config with the previous build.
 
-```text
-6.18.59
-```
-
-`CONFIG_LOCALVERSION` is empty and `CONFIG_LOCALVERSION_AUTO` is disabled.
-
-The TFTP boot path remains non-persistent. Do not use `saveenv`, `mmc write`,
-`sf write`, or `sf erase` during testing.
+`alpine-lts.config`, `oc200-6.18.59-resolved.config`, `config-history/` and
+`prepare_oc200_alpine_config.py` record how the config was derived. CI does not
+use them.

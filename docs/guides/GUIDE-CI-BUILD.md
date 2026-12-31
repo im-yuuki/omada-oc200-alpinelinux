@@ -4,8 +4,8 @@ On the repository's **Actions** tab, select **Build OC200 firmware → Run
 workflow**. The workflow is manual-only. The firmware is always attached to
 the run as an artifact. Tick **Upload to GitHub Releases as a new prerelease**
 to publish the same files under a run-specific tag. Publishing works only
-from the default branch and never replaces Beta 2 or marks the build as the
-latest GitHub Release.
+from the default branch and never marks the build as the latest
+GitHub Release.
 
 ## Inputs and outputs
 
@@ -20,11 +20,11 @@ payload hashes accompany each image.
 
 The build applies the OC200 patches from the repository, including AR8236
 MIB diagnostics. Patches and drivers were build-checked with Linux 7.3.11;
-it has not been booted on an OC200. Beta 2 uses 6.18.59. Install the kernel
+it has not been confirmed on an OC200. Install the kernel
 and DTB from the same build: 7.3 also changes the USB nodes in the DTB.
 Compatibility with future Linux releases is not guaranteed:
 the workflow fails instead of silently skipping patches, switching kernels,
-or packaging a DTB, kernel or rootfs that exceeds the Beta 2 boot/partition
+or packaging a DTB, kernel or rootfs that exceeds the boot/partition
 limits. To adapt to an upstream change, use the error and resolved version in
 the run log.
 
@@ -32,7 +32,7 @@ The main artifact is `oc200-alpine-*-linux-*-emmc.img.zst`, a compressed eMMC
 **user-area** image with an embedded persistent initramfs, EROFS `rootfs` and
 F2FS `userdata` (OverlayFS). The two backing filesystems are mounted in the
 initramfs and do not require dedicated mount points in the Alpine root.
-The initramfs mounts `/sys` before starting Alpine so Beta 2's zram service
+The initramfs mounts `/sys` before starting Alpine so the zram service
 can run during the OpenRC boot runlevel after a kernel-only update.
 The archive also contains a separate compressed
 ARM64 `Image`, `oc200.dtb`, `kernel.config`, `alpine-packages.txt`,
@@ -55,8 +55,7 @@ configured for DHCP and SLAAC. Docker userspace is not bundled.
 Fresh images leave the `chrony` user, group and data permissions to the
 Alpine package; the build does not pin numeric IDs. A kernel-only update
 does not change accounts or data in the installed rootfs. Direct serial and
-SSH login and the original 512 MiB `/dev/zram0` service are retained from
-Beta 2. These builds do not use eMMC for swap.
+SSH login and a 512 MiB `/dev/zram0` swap service are enabled. These builds do not use eMMC for swap.
 
 ## Run locally
 

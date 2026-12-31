@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble and verify a regular-file OC200 eMMC image at the Beta 2 offsets."""
+"""Assemble and verify a regular-file OC200 eMMC image at the fixed boot offsets."""
 
 import argparse
 import json

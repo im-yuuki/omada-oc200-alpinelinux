@@ -50,7 +50,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/oc200-ccache
-          key: oc200-cc-v1-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.upstream.outputs.compiler }}-${{ steps.upstream.outputs.linux }}-${{ hashFiles('release/beta2/kernel-repro/**', 'build/ci/**') }}
+          key: oc200-cc-v1-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.upstream.outputs.compiler }}-${{ steps.upstream.outputs.linux }}-${{ hashFiles('build/**') }}
           restore-keys: |
             oc200-cc-v1-${{ runner.os }}-${{ runner.arch }}-gcc${{ steps.upstream.outputs.compiler }}-${{ steps.upstream.outputs.linux }}-
       - name: Build and verify firmware
