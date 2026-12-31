@@ -66,7 +66,8 @@ includes the ZRAM driver for optional use, but no ZRAM service is installed.
 
 OpenRC starts BusyBox `syslog` at boot and `crond` in the default runlevel.
 `killprocs` terminates remaining processes during shutdown. The image includes
-OpenSSH, Vim, curl, ethtool and F2FS tools. Install extra diagnostics with `apk`
+OpenSSH, Bash, Vim, curl, ethtool and F2FS tools. Root uses `/bin/bash` for
+serial and SSH logins. `/bin/sh` remains BusyBox ash. Install extra diagnostics with `apk`
 as needed.
 
 ## Run locally

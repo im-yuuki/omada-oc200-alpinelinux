@@ -23,7 +23,7 @@ if ! target /bin/sh -c ': >/dev/null && test -r /dev/urandom'; then
 fi
 target /sbin/apk upgrade --no-cache
 target /sbin/apk add --no-cache \
-    alpine-base busybox-static openssh \
+    alpine-base busybox-static openssh bash \
     vim curl ethtool f2fs-tools
 # Alpine supplies the BusyBox NTP client and its OpenRC service.
 target /bin/busybox id ntp >/dev/null
@@ -32,6 +32,10 @@ mkdir -p "$root/lib/modules" "$root/var/lib/misc"
 
 # Documented initial login on serial and SSH.
 printf '%s\n' 'root:alpine' | target /bin/busybox chpasswd
+# Use Bash for root logins while retaining BusyBox for /bin/sh scripts.
+target /bin/bash --version >/dev/null
+sed -i '/^root:/s|:[^:]*$|:/bin/bash|' "$root/etc/passwd"
+grep -qxF /bin/bash "$root/etc/shells" || echo /bin/bash >> "$root/etc/shells"
 sed -i '/^[^#]*::respawn:.*\/getty[[:space:]]/d' "$root/etc/inittab"
 printf '\n::respawn:/sbin/getty -L ttyMV0 115200 vt100\n' \
     >> "$root/etc/inittab"
