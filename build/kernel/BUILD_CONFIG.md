@@ -31,6 +31,36 @@ if a required option is missing. Each build publishes its resolved config as
 The kernel must fit between LBA `0x400` and `0x20000` (66,584,576 bytes), and
 the DTB in 25 sectors (12,800 bytes).
 
+## USB peripherals
+
+The persistent kernel includes xHCI and Armada EHCI host support. Check the
+resolved `kernel.config` for the exact drivers. A device's USB ID and chipset
+determine compatibility; retail model names may span different chipsets.
+
+| Peripheral | Built-in support |
+| --- | --- |
+| Storage | Mass storage, UAS, Realtek card readers, FAT/VFAT, exFAT, NTFS3, ext4 |
+| Ethernet | RTL8152/8153, ASIX AX8817x and AX88179, LAN78xx, SMSC75xx/95xx, AQC111, CDC and RNDIS |
+| Wi-Fi | ath9k_htc, rt73usb, rt2800usb, rtl8xxxu, rtw88 USB, MT7601U, MT76x0U/MT76x2U, MT7663U, MT7921U/MT7925U |
+| Modems and serial | CDC ACM, MBIM, QMI, Huawei NCM, Option, Sierra, CH341 UART, CP210x, FTDI, PL2303, Fintek, Exar |
+| Input and multimedia | USB HID, hidraw, Logitech receivers, multitouch, UVC cameras, USB audio, Bluetooth HCI and printers |
+
+Peripheral firmware and management tools are installed separately. For Wi-Fi,
+install `iw`, `wireless-regdb`, a client such as `wpa_supplicant` and the
+firmware for the chipset. Check `dmesg` for missing firmware paths. Alpine
+packages include `linux-firmware-ath9k_htc`, `linux-firmware-mediatek`,
+`linux-firmware-rtw88` and `linux-firmware-rtlwifi`. Reconnect the adapter after
+installing firmware. No USB network interface is configured automatically.
+
+### External SPI programmers
+
+For a supported external USB programmer, install `flashrom` with `apk` and
+check `flashrom -L`. The `ch341a_spi` and `ft2232_spi` backends use USB from
+userspace. A CH341 UART adapter is not necessarily a CH341A SPI programmer.
+Keep `SPI_CH341` disabled to avoid binding its SPI interface in the kernel.
+No onboard SPI controller, `spidev` or MTD support is required. This boundary
+does not protect a chip physically wired to an external programmer.
+
 ## Moving to another kernel series
 
 Set `LINUX_SERIES` in `build/ci/upstream.py`, then check that the patches apply
