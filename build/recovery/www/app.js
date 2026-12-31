@@ -23,7 +23,8 @@ function bytes(n) {
   return (n/1024**unit).toLocaleString('en',{maximumFractionDigits:2})+' '+['B','KiB','MiB','GiB'][unit]
 }
 function controls(safe,active) {
-  $('reset').disabled = $('inputs').disabled = busy || active || !safe
+  $('inputs').disabled = busy
+  $('reset').disabled = $('write').disabled = busy || active || !safe
   $('cancel').hidden = busy || !active
   $('backup').disabled = $('reboot').disabled = busy || active
 }
@@ -113,7 +114,7 @@ $('reset').onclick=async()=>{
 }
 $('flash').onsubmit=async event=>{
   event.preventDefault()
-  if (busy || $('inputs').disabled) return
+  if (busy || $('write').disabled) return
   busy=true; controls(false,false)
   let started=false
   try {
