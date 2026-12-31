@@ -29,7 +29,7 @@
       <form id="flash">
         <fieldset id="inputs">
           <label>Flash target<select id="mode"><option value="kernel">Boot area · Image + DTB</option><option value="image">Full eMMC · erase all data</option></select></label>
-          <p>Use raw or .zst images from a trusted CI build. Pair the kernel with the uncompressed DTB from the same build. Flashing leaves SPI NOR untouched.</p>
+          <p>Use raw or .zst images from a trusted CI build. Pair the kernel with the uncompressed DTB from the same build. Data on the separate SPI-NOR chip (bootloader and device information) remains untouched.</p>
           <div class="files"><label><span id="kind">ARM64 Image</span><input type="file" id="payload" required></label><label id="tree">oc200.dtb (raw)<input type="file" id="dtb" required></label></div>
           <p class="warning" id="warning"></p>
           <button id="write" class="danger">Flash</button>
@@ -37,7 +37,7 @@
       </form>
       <progress id="progress" hidden></progress><output id="result" role="status"></output>
       <div class="reset">
-        <p class="warning" id="reset-warning">Factory reset immediately erases all settings and user data in the overlay and work directories. SPI NOR is preserved.</p>
+        <p class="warning" id="reset-warning">Factory reset immediately erases all settings and user data in the overlay and work directories. Data on the separate SPI-NOR chip (bootloader and device information) remains untouched.</p>
         <button id="reset" class="danger" aria-describedby="reset-warning">Factory reset</button>
       </div>
     </section>
