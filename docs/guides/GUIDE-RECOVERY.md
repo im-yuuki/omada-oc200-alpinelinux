@@ -1,167 +1,76 @@
-# OC200 recovery and installation guide
+# Install or restore Alpine on the OC200
 
-Two ways to boot over TFTP without writing the kernel or DTB to eMMC:
+Boot `oc200-recovery.bin` over TFTP, then use the web interface to install
+firmware, update the kernel or reset the writable overlay. The recovery image
+runs in RAM. **Never flash `oc200-recovery.bin` to eMMC or SPI-NOR.**
 
-- **Trial boot:** a new kernel with the Alpine system already on eMMC. Use it
-  to test a build before installing it.
-- **RAM recovery:** a separate system in RAM. Use it to install or repair.
+Use a trusted network. Recovery provides passwordless root SSH and an
+unauthenticated web interface. Anyone who can reach the device can erase it.
 
-See the [normal boot guide](GUIDE-NORMAL-BOOT.md) for the serial console and
-the eMMC layout.
+## Choose the files
 
-## Files
+Download the **OC200 RAM recovery** asset `oc200-recovery.bin` from
+[Releases](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases).
+Put only that file in your TFTP server's root directory. If using an Actions
+artifact, extract the ZIP first. For build instructions see the
+[recovery branch](https://github.com/im-yuuki/omada-oc200-alpinelinux/blob/recovery/build/recovery/README.md).
 
-From the [release](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases) you want to install:
+Keep the [firmware files](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases/latest)
+on the computer running your browser. Check that `build-manifest.json` lists
+`OC200F2FS1`. Choose one operation:
 
-| File | Purpose |
-|---|---|
-| `oc200-linux-*-Image.zst` | kernel |
-| `oc200.dtb` | DTB; always use it with the kernel of the same release |
-| `oc200-alpine-*-emmc.img.zst` | full eMMC image |
-| `build-manifest.json`, `SHA256SUMS.txt` | sizes and hashes |
+| Operation | Files to select | What changes |
+| --- | --- | --- |
+| Full eMMC | `oc200-alpine-*-emmc.img.zst` or raw `.img` | Replaces the system and **erases user data**. Use for first installation. |
+| Boot area | `oc200-linux-*-Image.zst` or raw `Image`, plus `oc200.dtb` from the same build | Replaces kernel and DTB. Keeps Alpine, packages and settings. |
+| Factory reset | None | Deletes `upper/` and `work/`. Restores the installed Alpine base and default login. |
 
-CI does not build the RAM recovery system. These older files are still needed:
+Boot area updates and factory reset require an existing `OC200F2FS1` system.
+The web interface accepts `.zst` files up to 192 MiB. For larger compressed
+files, decompress with `zstd -d` before upload. The writer checks headers and
+sizes only. It does not verify checksums or read the written image back.
 
-| File | Purpose |
-|---|---|
-| [`oc200-recovery-initramfs.uImage.zst`](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases/download/beta2-data/oc200-recovery-initramfs.uImage.zst) | RAM recovery system |
-| [`oc200-linux-6.18.59-Image.zst`](https://github.com/im-yuuki/omada-oc200-alpinelinux/releases/download/beta2-data/oc200-linux-6.18.59-Image.zst) | kernel it was made with |
-| [`oc200-patched.dtb`](https://github.com/im-yuuki/omada-oc200-alpinelinux/raw/cdf3c9d5682dca7d435f62cc42e0082aac119584/release/beta2/oc200-patched.dtb) | DTB for that kernel |
-| [`tftp_compat_server.py`](https://github.com/im-yuuki/omada-oc200-alpinelinux/raw/cdf3c9d5682dca7d435f62cc42e0082aac119584/tools/oc200-rfc2217/tftp_compat_server.py) | TFTP server |
+## Boot recovery
 
-Keep local copies. Check and unpack the downloads:
-
-```sh
-sha256sum -c SHA256SUMS.txt
-zstd -d oc200-*.zst
-```
-
-SHA-256 of the unpacked recovery files:
+Connect a 2.5 V level-shifted serial adapter at 115200 baud, 8N1, no flow
+control. Press **Ctrl-B** during autoboot to reach `Marvell>>`. Substitute
+an unused board IP and your computer's TFTP server IP on the same subnet:
 
 ```text
-0d488e66bcb0fc50ca02e1e51de2c85dc7c4883a92e5fff71e4cc992a21b8af2  oc200-linux-6.18.59-Image
-9b9955f746ffe2fba8d8f698876af4cedbed0adf1a6f08dd54819d549aeeb42b  oc200-patched.dtb
-3e92f81a46030a28bd0c0bfdda0b5022c17312c876feb009a2e14fdc3a5ae950  oc200-recovery-initramfs.uImage
-fa47cf4f655625e48518b590c2d2ea5d0b50ae54974fa4dbc6ca54432ddcba2b  tftp_compat_server.py
-```
-
-## Step 1 — start the TFTP server
-
-The board's U-Boot does not work with `tftpd-hpa` or `dnsmasq`; it repeats
-`T #` forever. Use `tftp_compat_server.py`:
-
-```sh
-mkdir -p tftp-root
-cp oc200-linux-*-Image oc200.dtb oc200-patched.dtb \
-   oc200-recovery-initramfs.uImage tftp-root/
-sudo python3 tftp_compat_server.py --bind <YOUR-LAN-IP> --port 69 \
-  --root ./tftp-root
-```
-
-Transfers run at about 512 KiB/s, so a kernel takes about two minutes.
-
-Stop autoboot with **Ctrl-B** and set addresses for your network:
-
-```text
-setenv ipaddr 192.168.12.240
-setenv serverip <YOUR-LAN-IP>
+setenv ipaddr 192.168.12.6
+setenv serverip 192.168.12.22
 setenv netmask 255.255.255.0
-ping ${serverip}
+tftpboot 0x04ff0000 oc200-recovery.bin
 ```
 
-## Step 2 — trial boot (existing installations)
-
-This needs an Alpine system from this project on eMMC. It uses that system and
-its data as usual, but does not change the installed kernel or DTB.
+Wait for a successful transfer. The DTB starts at the load address and the
+kernel starts 64 KiB later. Use these exact addresses in this order:
 
 ```text
-tftpboot 0x05000000 oc200-linux-7.3.11-Image
-tftpboot 0x04f00000 oc200.dtb
-setenv bootargs 'console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 root=/dev/mmcblk0p1 rootwait rw'
-booti 0x05000000 - 0x04f00000
+setenv bootargs 'console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 rdinit=/init loglevel=6'
+booti 0x05000000 - 0x04ff0000
 ```
 
-Run the [system checks](GUIDE-NORMAL-BOOT.md#check-the-system). If something
-fails, power-cycle to return to the installed kernel.
+## Open the dashboard
 
-## Step 3 — boot RAM recovery
+- **swp1:** use the DHCP address printed on serial, or check `ip addr show dev swp1` for DHCPv4 and SLAAC addresses.
+- **swp2:** set your computer to `172.16.0.22/24` and open `http://172.16.0.100/`. IPv6: `http://[fc00::100]/`.
 
-```text
-tftpboot 0x05000000 oc200-linux-6.18.59-Image
-tftpboot 0x20000000 oc200-recovery-initramfs.uImage
-setenv initrd_size ${filesize}
-tftpboot 0x04f00000 oc200-patched.dtb
-setenv bootargs console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 rdinit=/init loglevel=7
-booti 0x05000000 0x20000000:${initrd_size} 0x04f00000
-```
+These addresses apply only in recovery. The installed system uses DHCP and
+SLAAC on both ports.
 
-Do not pair the 6.18.59 kernel with the new `oc200.dtb`: Ethernet will not work.
+## Write or reset
 
-Log in with SSH as `root` / `alpine`, using the board's DHCP address. Use a
-trusted network because the password is public. Check that nothing on eMMC is
-mounted; this must print nothing:
+1. Back up your data off-board. **Download boot area** saves the first 64 MiB
+   only. It excludes `lower.erofs`, user data and the separate SPI-NOR chip.
+2. For an installation or update, select the target and files, then click
+   **Flash**. For a reset, click **Factory reset**. Both actions begin immediately.
+3. Keep power and networking connected. Watch **Installation Log** and wait
+   for completion. If interrupted, clear the incomplete upload and repeat the
+   operation before rebooting. Cancelling does not undo writes.
+4. Download any logs you need, click **Reboot**, then follow the
+   [normal boot guide](GUIDE-NORMAL-BOOT.md). Change the initial `root` password
+   with `passwd` after a full installation or reset.
 
-```sh
-ssh root@<board-ip> 'grep mmcblk0p /proc/mounts'
-```
-
-## Step 4 — write to eMMC
-
-### Update only the kernel and DTB
-
-This keeps the installed Alpine system and all data. First save the current
-kernel and DTB so you can go back:
-
-```sh
-ssh root@<board-ip> 'dd if=/dev/mmcblk0 bs=512 skip=896 count=130176' > old-boot.bin
-```
-
-Write both files from the same release:
-
-```sh
-ssh root@<board-ip> 'dd of=/dev/mmcblk0 bs=512 seek=896 conv=fsync' < oc200.dtb
-ssh root@<board-ip> 'dd of=/dev/mmcblk0 bs=512 seek=1024 conv=fsync' \
-  < oc200-linux-7.3.11-Image
-```
-
-Read them back and compare with the originals:
-
-```sh
-for item in "896 oc200.dtb" "1024 oc200-linux-7.3.11-Image"; do
-  set -- $item
-  size=$(stat -c %s "$2")
-  ssh -n root@<board-ip> "dd if=/dev/mmcblk0 bs=512 skip=$1 count=$(( (size + 511) / 512 ))" |
-    head -c "$size" | cmp - "$2" && echo "$2 OK"
-done
-```
-
-To go back, boot RAM recovery and write the saved copy:
-
-```sh
-ssh root@<board-ip> 'dd of=/dev/mmcblk0 bs=512 seek=896 conv=fsync' < old-boot.bin
-```
-
-### Install the full image
-
-This replaces both partitions and **erases all data on them**. Use it for a
-first installation or to get the new Alpine base system.
-
-```sh
-ssh root@<board-ip> 'dd of=/dev/mmcblk0 bs=4M conv=fsync' < oc200-alpine-<version>-emmc.img
-ssh root@<board-ip> 'dd if=/dev/mmcblk0 bs=1M' | head -c 3907452928 | sha256sum
-```
-
-Compare the result with `image.sha256` in `build-manifest.json`.
-
-The recovery system also has a web page for writing images. It was made for
-older builds and warns that newer kernels and DTBs have the wrong size, so
-this guide uses SSH.
-
-Then reboot and follow the [normal boot guide](GUIDE-NORMAL-BOOT.md).
-
-## Safety rules
-
-- Write only to `/dev/mmcblk0`. Never write to `mmcblk0boot0`, `mmcblk0boot1`,
-  RPMB or SPI-NOR.
-- Never run `mmc write`, `sf write` or `sf erase` in U-Boot.
-- Write only from RAM recovery, with no eMMC partition mounted.
+The web writer targets the eMMC user area. U-Boot and device information on
+SPI-NOR, the eMMC boot partitions and RPMB remain untouched.

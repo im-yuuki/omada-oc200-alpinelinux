@@ -7,13 +7,17 @@ the [recovery and installation guide](GUIDE-RECOVERY.md) first.
 
 | Region | eMMC LBA (512 B) | Content |
 |---|---|---|
-| MBR | 0 | partition table |
+| Layout marker | 0 | `OC200F2FS1`, no MBR or GPT |
 | DTB | 0x380 (896) | `oc200.dtb`, up to 25 sectors |
 | Kernel | 0x400 (1024) | `oc200-linux-*-Image`, up to 0x1fc00 sectors |
-| p1 (EROFS, `rootfs`) | 0x20000 (131072) | read-only Alpine root |
-| p2 (F2FS, `userdata`) | 0x40000 (262144) | writable overlay |
+| F2FS (`userdata`) | 0x20000 (131072) | `lower.erofs`, `upper/` and `work/` |
 
 Exact sizes and hashes are in the release's `build-manifest.json`.
+The initramfs maps `/dev/mmcblk0` at a 64 MiB offset with `losetup` to skip
+the boot area. Never format or mount the whole device directly. The EROFS
+file supplies the read-only lower layer of `/`. The kernel mounts it directly
+with `CONFIG_EROFS_FS_BACKED_BY_FILE=y`, leaving only the F2FS loop mapping
+on a fresh boot. The embedded `/init` reads the layout marker directly.
 
 ## Serial console
 
@@ -29,7 +33,7 @@ Stock U-Boot reads only part of the kernel, so set the boot commands by hand:
 ```text
 setenv loadkernel 'mmc dev 0; mmc read ${kernel_addr} 0x400 0x1fc00'
 setenv loadfdt 'mmc dev 0; mmc read ${fdt_addr} 0x380 0x19'
-setenv bootargs 'console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 root=/dev/mmcblk0p1 rootwait rw'
+setenv bootargs 'console=ttyMV0,115200 earlycon=ar3700_uart,0xd0012000 rdinit=/init rw'
 run loadfdt
 run loadkernel
 booti ${kernel_addr} - ${fdt_addr}
@@ -46,19 +50,21 @@ Never run `mmc write` or `sf write` from this prompt.
 Log in as `root` / `alpine` over serial, or SSH to the address from DHCP.
 
 ```sh
-uname -r                     # matches the release, for example 7.3.11
-grep -E 'erofs|f2fs' /proc/mounts
+uname -r                     # matches the installed kernel release
+grep ' / overlay ' /proc/mounts
+losetup -a                   # F2FS mapping starts at byte 67108864
 touch /etc/.probe && rm /etc/.probe   # /etc is writable
-rc-status -a                 # networking, sshd and chronyd are started
+rc-status -a                 # swclock, syslog, networking, sshd, ntpd and crond are started
+rc-update show shutdown      # killprocs is registered
 ip -br addr                  # a cabled swp1 or swp2 has a DHCP address
-free -m                      # about 512 MiB of zram swap
+free -m                      # zero swap on a fresh installation
 dmesg | grep -iE 'ar8236|mvneta|mmc'
 ```
 
 Also try each Ethernet port and the USB port. Reboot once and check that
 changes in `/etc` are still there.
 
-To check for frame loss when the board sends, use the
-[Ethernet test](../notes/OC200_AR8236_IPERF_INVESTIGATION.md#miirgmii-mismatch--2026-12-30).
+To measure simultaneous transmit and receive throughput, run the
+[Ethernet test](../notes/OC200_AR8236_IPERF_INVESTIGATION.md).
 
 If the board does not boot, use the [recovery guide](GUIDE-RECOVERY.md).

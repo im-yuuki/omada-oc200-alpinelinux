@@ -69,8 +69,8 @@ partitions, eMMC health data, kernel messages and recovery events.
 Download the first 64 MiB before changing anything. This saves the layout
 header, kernel and DTB. Back up the Alpine base and user data separately.
 
-Only the partitionless `OC200F2FS1` layout is supported. To migrate an older
-installation, back up your data and select Full eMMC with a new image. The
+Recovery supports the partitionless `OC200F2FS1` layout. For a first
+installation, back up your data and select Full eMMC. The
 writer checks the incoming layout, so the existing disk can also be blank.
 
 - **Kernel and DTB:** select `Image` or `Image.zst` and the matching raw

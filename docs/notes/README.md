@@ -1,9 +1,13 @@
-# Engineering notes
+# OC200 engineering notes
 
-`OC200_AR8236_DSA.md` and `OC200_AR8236_IPERF_INVESTIGATION.md` are current.
-The other files are dated records from the Beta 1 and Beta 2 work and are not
-updated. They mention files that have since been removed, such as
-`BETA_BUILD.md`, `WEBUI_FLASH.md`, `release/beta2/` and `tools/`. Find those in
-the [repository at commit `cdf3c9d`](https://github.com/im-yuuki/omada-oc200-alpinelinux/tree/cdf3c9d5682dca7d435f62cc42e0082aac119584).
+For installation, start with the [recovery guide](../guides/GUIDE-RECOVERY.md).
 
-Follow the [guides](../guides/), not these notes, when working on a board.
+- [Ethernet test results and reproduction](OC200_AR8236_IPERF_INVESTIGATION.md)
+- [AR8236 driver behavior and VLAN limits](OC200_AR8236_DSA.md)
+- [U-Boot hardware observations](UBOOT_READONLY_DUMP.md)
+- [SPI-NOR analysis](OC200_SPI_NOR_STATIC_ANALYSIS.md)
+- [Bootloader intervention record](OC200_BOOTLOADER_INTERVENTION_2026-11-01.md)
+- [Factory eMMC backup metadata](backup-2026-11-01/README.md) and [SPI-NOR backup metadata](backup-2026-11-01/SPI-NOR-README.md)
+
+The hardware captures describe the development unit. Use the
+[firmware layout](../guides/GUIDE-NORMAL-BOOT.md#layout) for Alpine offsets.

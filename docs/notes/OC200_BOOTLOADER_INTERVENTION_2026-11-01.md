@@ -6,11 +6,11 @@ Status: SPI-NOR patch written, readback-verified, and board reboot reported succ
 
 ## Scope and intent
 
-The built-in U-Boot default environment was patched offline to boot the Beta 1
+The built-in U-Boot default environment was patched offline to boot the Alpine
 kernel and DTB from the eMMC user area, retaining the original `httpd` recovery
 fallback if `booti` reports failure. The patch was applied to the 1 MiB SPI NOR
 on the board. This was a separate bootloader intervention, not part of the
-Beta 1 eMMC image write.
+Alpine eMMC image write.
 
 Only two 4 KiB erase sectors were intended to change:
 
@@ -44,10 +44,7 @@ loadkernel=mmc dev 0; mmc read $kernel_addr 0x400 0x1fc00
 ```
 
 The default pad record is `zz_patch_pad=...`; its zero-filled value is inert
-and ends before the preserved double-NUL terminator. Other removed defaults
-and the full byte-level diff are listed in
-`not-present/out/out/OC200_NORMAL_ENV_PATCH_REPORT.md` and
-`not-present/out/out/OC200_NORMAL_BOOT_SPI_NOR_DIFF_MANIFEST.md`.
+and ends before the preserved double-NUL terminator.
 
 ## Pre-write checks
 
@@ -109,15 +106,7 @@ returned the same candidate SHA-256 above (`3e0da3d8…be1f4ec18`). No serial bo
 log was collected. Do not infer from the reboot and NOR hash alone that every
 Linux runtime acceptance test has passed.
 
-The targeted sector images and full candidate remain at:
-
-```text
-not-present/out/out/oc200-spi-nor-normal-boot-diff-sectors/sector-000000.bin
-not-present/out/out/oc200-spi-nor-normal-boot-diff-sectors/sector-0a3000.bin
-not-present/out/out/oc200-spi-nor-normal-boot-env-patched.bin
-not-present/out/out/OC200_NORMAL_BOOT_SPI_NOR_DIFF_MANIFEST.json
-not-present/out/out/OC200_NORMAL_BOOT_SPI_NOR_DIFF_MANIFEST.md
-```
+The [patched full-chip image](../../bootloader/README.md) is stored separately from the firmware.
 
 Candidate full-image SHA-256:
 
