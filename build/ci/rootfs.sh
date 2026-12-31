@@ -78,12 +78,13 @@ done
 mknod -m 600 "$early/dev/console" c 5 1
 install -m 755 "$here/init" "$early/init"
 install -m 755 "$root/bin/busybox.static" "$early/bin/busybox"
+musl-gcc -Os -static -s -Wall -Wextra "$here/mount-erofs.c" -o "$early/bin/mount-erofs"
 target /sbin/apk del --no-cache busybox-static
 target /sbin/apk info -v | LC_ALL=C sort > "$work/alpine-packages.txt"
 rm "$root/dev/null" "$root/dev/urandom"
 : > "$root/etc/resolv.conf"
 
-# Only the init script and a static ARM64 BusyBox go into the kernel.
+# Both initramfs executables are static; no Alpine libraries are needed yet.
 (cd "$early" && find . -print0 | LC_ALL=C sort -z |
     cpio --null --create --format=newc --owner=0:0 --reproducible --quiet) \
     > "$work/erofs-initramfs.cpio"

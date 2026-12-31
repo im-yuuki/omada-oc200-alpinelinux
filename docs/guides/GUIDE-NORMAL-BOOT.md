@@ -15,8 +15,9 @@ the [recovery and installation guide](GUIDE-RECOVERY.md) first.
 Exact sizes and hashes are in the release's `build-manifest.json`.
 The initramfs maps `/dev/mmcblk0` at a 64 MiB offset with `losetup` to skip
 the boot area. Never format or mount the whole device directly. The EROFS
-file supplies the read-only lower layer of `/`. Loop devices in `lsblk` are
-expected. The patched U-Boot can keep its old `root=` argument: `/init`
+file supplies the read-only lower layer of `/`. The kernel mounts it directly
+with `CONFIG_EROFS_FS_BACKED_BY_FILE=y`, leaving only the F2FS loop mapping
+on a fresh boot. The patched U-Boot can keep its old `root=` argument: `/init`
 selects the layout from the disk header.
 
 ## Serial console

@@ -29,7 +29,7 @@ else
     lower=/dev/mmcblk0p1
 fi
 "$BB" mount -t f2fs "$store" /state || rescue "cannot mount F2FS"
-"$BB" mount -t erofs -o ro "$lower" /lower || rescue "cannot mount EROFS"
+/bin/mount-erofs "$lower" || rescue "cannot mount EROFS"
 "$BB" mkdir -p /state/upper /state/work || rescue "cannot create overlay directories"
 "$BB" mount -t overlay overlay \
     -o lowerdir=/lower,upperdir=/state/upper,workdir=/state/work /newroot ||
