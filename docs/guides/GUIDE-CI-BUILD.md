@@ -33,6 +33,11 @@ The main artifact is `oc200-alpine-*-linux-*-emmc.img.zst`, a compressed eMMC
 the EROFS base file and both OverlayFS directories in a single F2FS filesystem
 starting 64 MiB into the disk. There is no partition table. The manifest's
 `rootfs.path` within `components` refers to the file inside `userdata`.
+The read-only `lower.erofs` uses LZMA preset 9 extreme (`lzma,109`), up to
+1 MiB per compressed cluster, fragment packing, deduplication and tail packing.
+This favors space savings over build time and random-read latency. CI checks
+the kernel LZMA decoder and decompresses the filesystem with `fsck.erofs`.
+The writable F2FS overlay and `.zst` download format are unchanged.
 The initramfs mounts `/sys` before starting Alpine.
 The archive also contains a separate compressed
 ARM64 `Image`, `oc200.dtb`, `kernel.config`, `alpine-packages.txt`,

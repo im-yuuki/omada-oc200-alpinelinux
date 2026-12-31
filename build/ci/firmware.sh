@@ -36,7 +36,7 @@ cp "$bundle/oc200-alpine-full.config" "$out/.config"
 kmake=(make -C "$src" O="$out" ARCH=arm64 "CC=${KERNEL_CC:-ccache gcc}")
 "${kmake[@]}" olddefconfig
 for symbol in ARCH_MVEBU BLK_DEV_INITRD DEVTMPFS MSDOS_PARTITION PROC_FS SYSFS TMPFS IPV6 \
-    MMC MMC_BLOCK MMC_SDHCI MMC_SDHCI_PLTFM MMC_SDHCI_XENON BLK_DEV_LOOP EROFS_FS EROFS_FS_ZIP \
+    MMC MMC_BLOCK MMC_SDHCI MMC_SDHCI_PLTFM MMC_SDHCI_XENON BLK_DEV_LOOP EROFS_FS EROFS_FS_ZIP EROFS_FS_ZIP_LZMA \
     F2FS_FS F2FS_FS_XATTR F2FS_FS_SECURITY OVERLAY_FS ZRAM ZRAM_BACKEND_LZO \
     NET_DSA_AR8236 NET_DSA_TAG_QCA MVNETA MVMDIO SERIAL_MVEBU_CONSOLE \
     LEDS_GPIO LEDS_TRIGGER_DISK KEYBOARD_GPIO PREEMPT_LAZY; do
@@ -49,8 +49,10 @@ grep -Fxq "CONFIG_INITRAMFS_SOURCE=\"$work/erofs-initramfs.cpio\"" "$out/.config
 # BusyBox modprobe expects this directory even with all board drivers built in.
 sudo mkdir -p "$work/rootfs/lib/modules/$(cat "$out/include/config/kernel.release")"
 mkdir -p "$work/store/upper" "$work/store/work"
-sudo mkfs.erofs -z lz4hc,12 -L rootfs "$work/store/lower.erofs" "$work/rootfs" | tail -12
-fsck.erofs "$work/store/lower.erofs"
+# erofs-utils encodes LZMA extreme as 100 + preset. Linux allows 1 MiB pclusters.
+sudo mkfs.erofs -z lzma,109 -C1048576 -Efragments,dedupe,ztailpacking \
+    -L rootfs "$work/store/lower.erofs" "$work/rootfs" | tail -12
+fsck.erofs --extract "$work/store/lower.erofs"
 truncate -s "$(( (7631744 - 131072) * 512 ))" "$work/userdata.f2fs"
 mkfs.f2fs -f -l userdata "$work/userdata.f2fs"
 sload.f2fs -f "$work/store" "$work/userdata.f2fs"
