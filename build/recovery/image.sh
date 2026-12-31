@@ -28,6 +28,10 @@ cp "$here/recovery.config" out/.config
 src/scripts/config --file out/.config --set-str INITRAMFS_SOURCE "$work/recovery.cpio"
 kmake=(make -s -C src O="$work/out" ARCH=arm64 CROSS_COMPILE="${CROSS_COMPILE:-}")
 "${kmake[@]}" olddefconfig
+if grep -E '^CONFIG_(SPI|MTD|DEVMEM|KEXEC|KEXEC_FILE|MODULES)=[ym]$' out/.config; then
+    echo 'Unexpected low-level access enabled in recovery kernel' >&2
+    exit 1
+fi
 for key in ARMADA_37XX_CLK PINCTRL_ARMADA_37XX SERIAL_MVEBU_CONSOLE NET_DSA_AR8236 \
     MVNETA MVMDIO NET_DSA_TAG_QCA MMC_BLOCK MMC_SDHCI_XENON DEVTMPFS UNIX98_PTYS \
     MSDOS_PARTITION PROC_FS SYSFS TMPFS BLK_DEV_INITRD INITRAMFS_COMPRESSION_GZIP \

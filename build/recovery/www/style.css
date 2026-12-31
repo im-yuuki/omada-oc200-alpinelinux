@@ -27,7 +27,6 @@ input[type=file] { font-size:.92rem; padding:12px; border-style:dashed; backgrou
 .danger { background:#a83226 }
 .danger:hover { background:#842518 }
 .warning { color:#99331e }
-code { color:#913122; user-select:all }
 #facts,.files { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:14px }
 #facts { color:#536c7b; padding-bottom:22px }
 strong { display:block; color:#132f43; font-size:1.13rem; overflow-wrap:anywhere }

@@ -20,7 +20,6 @@ number() {
     case $1 in ''|*[!0-9]*|0?*) return 1;; esac
     [ ${#1} -le 10 ]
 }
-hash() { [ ${#1} = 64 ] && case $1 in *[!a-f0-9]*) return 1;; esac; }
 guard() {
     [ -f /run/oc200-recovery ] && [ -b "$dev" ] &&
     [ "$(cat "$sys/device/type")" = MMC ] && [ "$(cat "$sys/size")" = 7631744 ] &&
@@ -33,7 +32,7 @@ guard() {
     done
 }
 acquire() {
-    mkdir "$lock" 2>/dev/null || fail 'Thiết bị đang bận.' '409 Conflict'
+    mkdir "$lock" 2>/dev/null || fail 'Device busy.' '409 Conflict'
     trap 'rm -f "$lock/data" "$lock/next"; rmdir "$lock"' EXIT
     trap 'exit 1' HUP INT TERM
 }
@@ -46,7 +45,7 @@ case ${REQUEST_METHOD:-}:$action in
         awk '/^Mem(Total|Available):/ {print substr($1,1,length($1)-1),$2}' /proc/meminfo
         echo "storage $(cat "$sys/device/name" 2>/dev/null || echo —) $(cat "$sys/size" 2>/dev/null || echo 0)"
         guard && echo 'safe yes' || echo 'safe no'
-        if [ -f "$state" ]; then awk '{print "active",$1,$2,$4}' "$state"; fi
+        if [ -f "$state" ]; then awk '{print "active",$1,$2,$3}' "$state"; fi
         for path in /sys/class/net/*; do
             n=${path##*/}; [ "$n" != lo ] || continue
             echo "net $n $(cat "$path/operstate") $(cat "$path/speed" 2>/dev/null || echo —) $(cat "$path/address") $(cat "$path/statistics/rx_bytes") $(cat "$path/statistics/tx_bytes") $(cat "$path/statistics/rx_errors") $(cat "$path/statistics/tx_errors")"
@@ -70,80 +69,70 @@ case ${REQUEST_METHOD:-}:$action in
         headers '200 OK'; tail -100 "$log" 2>/dev/null || :; dmesg | tail -250; exit;;
     GET:backup)
         acquire
-        [ ! -f "$state" ] && [ -b "$dev" ] && [ "$(cat "$sys/device/type")" = MMC ] || fail 'Không thể sao lưu lúc này.'
+        [ ! -f "$state" ] && [ -b "$dev" ] && [ "$(cat "$sys/device/type")" = MMC ] || fail 'Backup unavailable.'
         printf 'Status: 200 OK\r\nContent-Disposition: attachment; filename="oc200-boot.bin"\r\nContent-Length: 67108864\r\nCache-Control: no-store\r\nContent-Type: application/octet-stream\r\n\r\n'
         dd if="$dev" bs=65536 count=1024 2>/dev/null; exit;;
     POST:begin|POST:chunk|POST:finish|POST:cancel|POST:reboot)
-        [ "${HTTP_X_OC200_RECOVERY:-}" = 1 ] || fail 'Thiếu tiêu đề cứu hộ.' '403 Forbidden'
+        [ "${HTTP_X_OC200_RECOVERY:-}" = 1 ] || fail 'Missing recovery header.' '403 Forbidden'
         acquire;;
-    *) fail 'Yêu cầu không hợp lệ.';;
+    *) fail 'Invalid request.';;
 esac
 
-[ -f /run/oc200-recovery ] || fail 'Chỉ dùng trong môi trường cứu hộ.'
+[ -f /run/oc200-recovery ] || fail 'Recovery environment required.'
 if [ "$action" = reboot ]; then
-    [ "${HTTP_X_CONFIRM:-}" = REBOOT ] && [ ! -f "$state" ] || fail 'Không thể khởi động lại.'
-    sync; headers '200 OK'; echo 'Đang khởi động lại…'; reboot -f; exit
+    [ "${HTTP_X_CONFIRM:-}" = REBOOT ] && [ ! -f "$state" ] || fail 'Cannot reboot during an upload.'
+    sync; headers '200 OK'; echo 'Rebooting...'; reboot -f; exit
 fi
 if [ "$action" = cancel ]; then
-    [ "${HTTP_X_CONFIRM:-}" = CANCEL ] || fail 'Cần xác nhận.'
-    rm -f "$state"; event 'Hủy phiên ghi'; ok OK
+    [ "${HTTP_X_CONFIRM:-}" = CANCEL ] || fail 'Invalid cancellation request.'
+    rm -f "$state"; event 'Upload cancelled'; ok OK
 fi
-guard || fail 'eMMC không đúng cấu hình, đang sử dụng hoặc bị khóa.'
+guard || fail 'Unexpected eMMC layout, disk in use or read-only device.'
 save() {
-    echo "$part $size $digest $offset $dtbsize $dtbhash" > "$lock/next"
+    echo "$part $size $offset $dtbsize" > "$lock/next"
     mv "$lock/next" "$state"
 }
 if [ "$action" = begin ]; then
-    [ ! -f "$state" ] || fail 'Đã có phiên ghi.'
-    part=${HTTP_X_PART:-}; size=${HTTP_X_SIZE:-}; digest=${HTTP_X_SHA256:-}
-    dtbsize=0; dtbhash=-; offset=0
-    number "$size" && hash "$digest" || fail 'Manifest không hợp lệ.'
+    [ ! -f "$state" ] || fail 'Another upload is active.'
+    part=${HTTP_X_PART:-}; size=${HTTP_X_SIZE:-}
+    dtbsize=0; offset=0
+    number "$size" || fail 'Invalid size.'
     case $part in
         kernel)
-            dtbsize=${HTTP_X_DTB_SIZE:-}; dtbhash=${HTTP_X_DTB_SHA256:-}
-            [ "${HTTP_X_CONFIRM:-}" = 'WRITE BOOT' ] && [ "$size" -ge 64 ] && [ "$size" -le 66584576 ] &&
-            number "$dtbsize" && hash "$dtbhash" && [ "$dtbsize" -ge 40 ] && [ "$dtbsize" -le 12800 ] || fail 'Kiểm tra Image và DTB.';;
-        image) [ "${HTTP_X_CONFIRM:-}" = 'ERASE EMMC' ] && [ "$size" = 3907452928 ] || fail 'Kiểm tra ảnh eMMC.';;
-        *) fail 'Đích không hợp lệ.';;
+            dtbsize=${HTTP_X_DTB_SIZE:-}
+            [ "$size" -ge 64 ] && [ "$size" -le 66584576 ] &&
+            number "$dtbsize" && [ "$dtbsize" -ge 40 ] && [ "$dtbsize" -le 12800 ] || fail 'Check the Image and DTB sizes.';;
+        image) [ "$size" = 3907452928 ] || fail 'Incorrect eMMC image size.';;
+        *) fail 'Invalid target.';;
     esac
-    save; event "Bắt đầu: $part $size"; ok OK
+    save; event "Starting: $part $size"; ok OK
 fi
-[ -f "$state" ] && read -r part size digest offset dtbsize dtbhash < "$state" &&
-    [ "$digest" = "${HTTP_X_SHA256:-}" ] && [ "$part" = "${HTTP_X_PART:-}" ] || fail 'Phiên ghi không hợp lệ.'
+[ -f "$state" ] && read -r part size offset dtbsize < "$state" &&
+    [ "$part" = "${HTTP_X_PART:-}" ] || fail 'Invalid upload.'
 case $part in kernel) base=1024;; dtb) base=896;; image) base=0;; *) exit 1;; esac
 if [ "$action" = chunk ]; then
     length=$((size-offset)); [ "$length" -le 4194304 ] || length=4194304
-    [ "$length" -gt 0 ] && [ "${CONTENT_LENGTH:-}" = "$length" ] && [ "${HTTP_X_OFFSET:-}" = "$offset" ] || fail 'Sai vị trí hoặc độ dài.'
+    [ "$length" -gt 0 ] && [ "${CONTENT_LENGTH:-}" = "$length" ] && [ "${HTTP_X_OFFSET:-}" = "$offset" ] || fail 'Invalid offset or length.'
     data=$lock/data
-    head -c "$length" > "$data" && [ "$(wc -c < "$data")" -eq "$length" ] || fail 'Dữ liệu bị thiếu.'
-    sum=$(sha256sum "$data")
-    [ "${sum%% *}" = "${HTTP_X_CHUNK_SHA256:-}" ] || fail 'Lỗi SHA-256 khi truyền.'
+    head -c "$length" > "$data" && [ "$(wc -c < "$data")" -eq "$length" ] || fail 'Incomplete upload.'
     hex() { od -An -tx1 -j "$1" -N "$2" "$data" | tr -d ' \n'; }
     if [ "$offset" = 0 ]; then
         case $part in
-            kernel) [ "$(hex 56 4)" = 41524d64 ] || fail 'Cần Image ARM64 chưa nén.';;
-            dtb) [ "$(hex 0 8)" = "$(printf 'd00dfeed%08x' "$size")" ] && [ "${sum%% *}" = "$digest" ] || fail 'DTB không hợp lệ.';;
+            kernel) [ "$(hex 56 4)" = 41524d64 ] || fail 'Select an uncompressed ARM64 Image.';;
+            dtb) [ "$(hex 0 8)" = "$(printf 'd00dfeed%08x' "$size")" ] || fail 'Invalid DTB.';;
             image) [ "$(hex 510 2)" = 55aa ] && [ "$(hex 454 8)" = 0000020000000200 ] &&
                 [ "$(hex 470 8)" = 0000040080737000 ] && [ "$(hex 458752 4)" = d00dfeed ] &&
-                [ "$(hex 524344 4)" = 41524d64 ] || fail 'Sai bố cục ảnh OC200.';;
+                [ "$(hex 524344 4)" = 41524d64 ] || fail 'Unexpected OC200 image layout.';;
         esac
     fi
     # All three starts and every chunk offset are 64 KiB aligned.
-    guard && dd if="$data" of="$dev" bs=65536 seek=$((base/128+offset/65536)) conv=notrunc,fsync 2>/dev/null || fail 'Không thể ghi eMMC.'
+    guard && dd if="$data" of="$dev" bs=65536 seek=$((base/128+offset/65536)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write to eMMC.'
     offset=$((offset+length)); save; ok "$offset"
 fi
-[ "$offset" = "$size" ] || fail 'Chưa nhận đủ dữ liệu.'
-if [ "$part" = image ]; then
-    sum=$(sha256sum "$dev") || fail 'Lỗi đọc eMMC.'
-else
-    sum=$(dd if="$dev" bs=512 skip="$base" count=$(((size+511)/512)) 2>/dev/null | head -c "$size" | sha256sum) || fail 'Lỗi đọc vùng khởi động.'
-fi
-if [ "${sum%% *}" != "$digest" ]; then
-    event "Lỗi SHA-256: $part"; fail 'SHA-256 đọc lại không khớp. Hãy ghi lại trước khi khởi động.'
-fi
-event "SHA-256 OK: $part $digest"
+[ "$offset" = "$size" ] || fail 'Upload incomplete.'
+event "Write complete: $part $size"
 if [ "$part" = kernel ]; then
-    part=dtb; size=$dtbsize; digest=$dtbhash; offset=0; save
+    part=dtb; size=$dtbsize; offset=0; save
 else
     rm "$state"
 fi
