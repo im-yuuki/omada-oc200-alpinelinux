@@ -32,7 +32,6 @@ mkdir -p "$root/lib/modules" "$root/var/lib/misc"
 
 # Documented initial login on serial and SSH.
 printf '%s\n' 'root:alpine' | target /bin/busybox chpasswd
-install -m 755 "$here/zram" "$root/etc/init.d/zram"
 sed -i '/^[^#]*::respawn:.*\/getty[[:space:]]/d' "$root/etc/inittab"
 printf '\n::respawn:/sbin/getty -L ttyMV0 115200 vt100\n' \
     >> "$root/etc/inittab"
@@ -60,7 +59,7 @@ target /bin/sh -ec '
     for service in devfs dmesg mdev procfs sysfs; do rc-update add "$service" sysinit; done
     # Provide clock without probing RTC modules on boards without an RTC.
     rm -f /etc/runlevels/*/hwclock
-    for service in swclock hostname localmount bootmisc seedrng networking zram; do rc-update add "$service" boot; done
+    for service in swclock hostname localmount bootmisc seedrng networking; do rc-update add "$service" boot; done
     for service in sshd ntpd; do rc-update add "$service" default; done
 '
 

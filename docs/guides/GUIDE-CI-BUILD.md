@@ -32,8 +32,7 @@ The main artifact is `oc200-alpine-*-linux-*-emmc.img.zst`, a compressed eMMC
 **user-area** image with an embedded persistent initramfs, EROFS `rootfs` and
 F2FS `userdata` (OverlayFS). The two backing filesystems are mounted in the
 initramfs and do not require dedicated mount points in the Alpine root.
-The initramfs mounts `/sys` before starting Alpine so the zram service
-can run during the OpenRC boot runlevel after a kernel-only update.
+The initramfs mounts `/sys` before starting Alpine.
 The archive also contains a separate compressed
 ARM64 `Image`, `oc200.dtb`, `kernel.config`, `alpine-packages.txt`,
 `build-manifest.json` and `SHA256SUMS.txt`. Check the downloaded files with
@@ -56,7 +55,8 @@ OpenRC uses `swclock` to restore the last saved shutdown time without probing
 an RTC. BusyBox `ntpd` runs as a client after networking starts, using Alpine's
 default `pool.ntp.org` setting in `/etc/conf.d/ntpd`. A kernel-only update
 does not change the installed time services. Direct serial and
-SSH login and a 512 MiB `/dev/zram0` swap service are enabled. These builds do not use eMMC for swap.
+SSH login are enabled. Fresh images have no swap configured. The kernel
+includes the ZRAM driver for optional use, but no ZRAM service is installed.
 
 ## Run locally
 

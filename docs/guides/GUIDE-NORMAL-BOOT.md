@@ -51,7 +51,7 @@ grep -E 'erofs|f2fs' /proc/mounts
 touch /etc/.probe && rm /etc/.probe   # /etc is writable
 rc-status -a                 # swclock, networking, sshd and BusyBox ntpd are started
 ip -br addr                  # a cabled swp1 or swp2 has a DHCP address
-free -m                      # about 512 MiB of zram swap
+free -m                      # zero swap on a fresh installation
 dmesg | grep -iE 'ar8236|mvneta|mmc'
 ```
 

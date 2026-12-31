@@ -25,7 +25,7 @@ done
     -o lowerdir=/lower,upperdir=/state/upper,workdir=/state/work /newroot ||
     rescue "cannot mount persistent root"
 
-# The zram service needs sysfs before OpenRC mounts it on demand.
+# Keep sysfs available to early OpenRC services on existing installations.
 "$BB" mount -t sysfs -o nodev,noexec,nosuid sysfs /newroot/sys ||
     rescue "cannot mount sysfs for Alpine"
 "$BB" mount -o move /dev /newroot/dev || rescue "cannot move devtmpfs"
