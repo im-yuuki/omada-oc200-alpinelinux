@@ -36,8 +36,7 @@ booti ${kernel_addr} - ${fdt_addr}
 ```
 
 These settings are lost at power-off. The development board boots by itself
-because its SPI-NOR defaults were patched; see the
-[intervention record](../notes/OC200_BOOTLOADER_INTERVENTION_2026-11-01.md).
+because it uses a [patched bootloader](../../bootloader/README.md).
 That is not part of installation and can brick the board.
 
 Never run `mmc write` or `sf write` from this prompt.
