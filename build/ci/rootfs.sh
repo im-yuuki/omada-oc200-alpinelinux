@@ -24,7 +24,7 @@ fi
 target /sbin/apk upgrade --no-cache
 target /sbin/apk add --no-cache \
     alpine-base busybox-static openssh \
-    vim curl tftp-hpa bind-tools tcpdump ethtool strace usbutils f2fs-tools
+    vim curl ethtool f2fs-tools
 # Alpine supplies the BusyBox NTP client and its OpenRC service.
 target /bin/busybox id ntp >/dev/null
 target /bin/sh -ec 'test "$(readlink -f /usr/sbin/ntpd)" = /bin/busybox'
@@ -59,8 +59,9 @@ target /bin/sh -ec '
     for service in devfs dmesg mdev procfs sysfs; do rc-update add "$service" sysinit; done
     # Provide clock without probing RTC modules on boards without an RTC.
     rm -f /etc/runlevels/*/hwclock
-    for service in swclock hostname localmount bootmisc seedrng networking; do rc-update add "$service" boot; done
-    for service in sshd ntpd; do rc-update add "$service" default; done
+    for service in swclock hostname localmount bootmisc seedrng syslog networking; do rc-update add "$service" boot; done
+    for service in sshd ntpd crond; do rc-update add "$service" default; done
+    rc-update add killprocs shutdown
 '
 
 mkdir -p "$early"/{bin,dev,lower,state,newroot}

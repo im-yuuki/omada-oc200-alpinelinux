@@ -58,6 +58,11 @@ does not change the installed time services. Direct serial and
 SSH login are enabled. Fresh images have no swap configured. The kernel
 includes the ZRAM driver for optional use, but no ZRAM service is installed.
 
+OpenRC starts BusyBox `syslog` at boot and `crond` in the default runlevel.
+`killprocs` terminates remaining processes during shutdown. The image includes
+OpenSSH, Vim, curl, ethtool and F2FS tools. Install extra diagnostics with `apk`
+as needed.
+
 ## Run locally
 
 On a native ARM64 Ubuntu 24.04 host, install the tools listed in
