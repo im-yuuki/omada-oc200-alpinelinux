@@ -27,8 +27,9 @@ See the [build guide](docs/guides/GUIDE-CI-BUILD.md).
 
 ## Install
 
-You need a serial adapter with a level shifter for the board's **2.5 V UART**,
-and a computer on the same network to serve files over TFTP.
+You need a USB-to-UART adapter and a computer serving files over TFTP.
+Before connecting, [check the UART voltage](docs/guides/GUIDE-NORMAL-BOOT.md#serial-console):
+the SoC side uses 1.8 V, and the header may have a level shifter.
 
 1. Back up the board. Installing the full image **erases the eMMC user area**.
 2. Follow the [recovery and installation guide](docs/guides/GUIDE-RECOVERY.md).

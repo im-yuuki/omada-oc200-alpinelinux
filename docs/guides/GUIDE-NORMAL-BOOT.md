@@ -23,8 +23,15 @@ on a fresh boot. The embedded `/init` reads the layout marker directly.
 
 - 115200 baud, 8N1, no flow control. Press **Ctrl-B** to stop autoboot at
   `Marvell>>`.
-- The board UART runs at 2.5 V. Use a level shifter and check TX, RX and GND
-  before wiring. Never connect a 5 V signal.
+- [OpenWrt developer Sander Vanheule's OC200 board notes](https://forum.openwrt.org/t/adding-device-support-for-tp-link-oc200/95399/4)
+  report **1.8 V on the SoC side**. The PCB has space for a MAX3373E level
+  shifter at U13 and links to provide **3.3 V at the header**. Missing parts
+  can leave the header disconnected. This is a board observation, not a
+  voltage specification for every revision.
+- Check the fitted components and measure the idle TX level relative to GND
+  at your connection point before connecting the adapter TX. Use matching
+  logic levels or a suitable level shifter. Never drive a 1.8 V input with
+  3.3 V or 5 V. Cross TX/RX, share GND and leave adapter VCC disconnected.
 
 ## Boot from eMMC
 
