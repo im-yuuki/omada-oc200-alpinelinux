@@ -29,13 +29,17 @@
       <form id="flash">
         <fieldset id="inputs" disabled>
           <label>Flash target<select id="mode"><option value="kernel">Boot area · Image + DTB</option><option value="image">Full eMMC · erase all data</option></select></label>
-          <p>Decompress .zst files first. Use files from the same trusted CI build. Both modes leave U-Boot on SPI-NOR untouched.</p>
-          <div class="files"><label><span id="kind">ARM64 Image</span><input type="file" id="payload" required></label><label id="tree">oc200.dtb<input type="file" id="dtb" required></label></div>
+          <p>Use raw or .zst images from a trusted CI build. Pair the kernel with the uncompressed DTB from the same build. Flashing leaves SPI NOR untouched.</p>
+          <div class="files"><label><span id="kind">ARM64 Image</span><input type="file" id="payload" required></label><label id="tree">oc200.dtb (raw)<input type="file" id="dtb" required></label></div>
           <p class="warning" id="warning"></p>
           <button class="danger">Flash</button>
         </fieldset>
       </form>
       <progress id="progress" hidden></progress><output id="result" role="status"></output>
+      <div class="reset">
+        <p class="warning" id="reset-warning">Factory reset immediately erases all settings and user data in the overlay and work directories. SPI NOR is preserved.</p>
+        <button id="reset" class="danger" aria-describedby="reset-warning" disabled>Factory reset</button>
+      </div>
     </section>
     <footer><span>Alpine Linux · Marvell Armada 3720</span><button id="reboot">Reboot</button></footer>
   </div>

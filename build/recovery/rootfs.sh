@@ -60,7 +60,7 @@ run /bin/sh -n /init
 run /usr/bin/ssh-keygen -q -t ed25519 -N '' -f /run/ssh_host_ed25519_key
 run /usr/sbin/sshd -t
 rm run/ssh_host_ed25519_key*
-run /bin/sh -ec 'for cmd in ssh-keygen sshd httpd ip udhcpc ethtool mtd_debug flashcp cmp dd; do command -v "$cmd"; done'
+run /bin/sh -ec 'for cmd in ssh-keygen sshd httpd ip udhcpc ethtool mtd_debug flashcp cmp dd zstd; do command -v "$cmd"; done'
 run /bin/ash -n /www/cgi-bin/api
 rm -f qemu-aarch64
 rm -rf lib/apk usr/share/man usr/share/doc

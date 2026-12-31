@@ -67,10 +67,18 @@ Download the first 64 MiB before changing anything. This includes the partition
 table, kernel and DTB, **not** the root or data partitions. Back those up
 separately before a full installation.
 
-Select the decompressed Image and DTB from one persistent firmware build to
-keep the installed filesystems, or a full `.img` to replace both partitions.
-Click Flash once. The writer checks sizes and headers and streams 4 MiB chunks.
-There is no manifest, checksum or readback step. Only the 7,631,744-sector eMMC
+Choose a target and click Flash once:
+
+- **Kernel and DTB:** select `Image` or `Image.zst` and the matching raw
+  `oc200.dtb` from one persistent firmware build. Both filesystems survive.
+- **Full eMMC:** select `.img` or `.img.zst`. This overwrites the user area,
+  including both partitions, the partition table, kernel and DTB. SPI-NOR,
+  eMMC boot partitions and RPMB are separate and remain untouched.
+
+The writer checks sizes and headers and streams 4 MiB chunks. Compressed files
+up to 192 MiB are staged in RAM and decoded once to validate the output size,
+then decoded to disk. For larger files decompress on the computer first.
+There is no manifest, SHA-256 or readback step. Only the 7,631,744-sector eMMC
 layout is supported. The writer only opens `/dev/mmcblk0` (eMMC user area).
 The OC200 stores U-Boot on separate SPI-NOR. Neither web flash mode writes
 U-Boot. [Advanced SPI-NOR maintenance](BOOTLOADER.md) requires a root shell.
@@ -80,6 +88,16 @@ Writes are not atomic. If interrupted, keep power on, clear the pending upload
 and repeat the entire operation. Cancelling cannot undo written bytes. Wait for
 Flash complete before rebooting. Do not run other disk operations over SSH
 while using the web writer.
+
+## Factory reset
+
+Factory reset immediately deletes `upper` and `work` on the F2FS userdata
+partition. This removes installed packages, settings, passwords and files in
+the writable root overlay. Files elsewhere on that partition survive. The next
+boot recreates the overlay with the installed Alpine base and its default login.
+This does not restore Omada firmware. Reboot after the operation completes.
+
+## Testing
 
 QEMU checks the embedded kernel and userspace on a virtual machine with two
 virtual NICs. It substitutes a virtual DTB and has no eMMC. Test TFTP, serial,

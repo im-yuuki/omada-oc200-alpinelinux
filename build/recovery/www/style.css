@@ -24,7 +24,8 @@ label { display:block; font-weight:600; margin-top:14px; min-width:0 }
 input,select { display:block; width:100%; margin-top:6px; font-weight:400 }
 input[type=file] { font-size:.92rem; padding:12px; border-style:dashed; background:#f6fafc }
 ::file-selector-button { color:var(--sea); background:white; border:1px solid var(--line); padding:6px 10px; border-radius:5px; cursor:pointer }
-.danger { background:#a83226 }
+.reset { margin-top:24px; padding-top:8px; border-top:1px solid var(--line) }
+.danger { background:#a83226; color:white; border:0 }
 .danger:hover { background:#842518 }
 .warning { color:#99331e }
 #facts,.files { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:14px }

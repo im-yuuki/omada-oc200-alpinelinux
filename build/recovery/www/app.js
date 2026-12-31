@@ -23,7 +23,7 @@ function bytes(n) {
   return (n/1024**unit).toLocaleString('en',{maximumFractionDigits:2})+' '+['B','KiB','MiB','GiB'][unit]
 }
 function controls(safe,active) {
-  $('inputs').disabled = busy || active || !safe
+  $('reset').disabled = $('inputs').disabled = busy || active || !safe
   $('cancel').hidden = busy || !active
   $('backup').disabled = $('reboot').disabled = busy || active
 }
@@ -87,7 +87,7 @@ for (const [action,question] of [['cancel','Cancel the write? Data already writt
 $('mode').onchange=()=>{
   const full=$('mode').value==='image'
   $('tree').hidden=$('dtb').disabled=full
-  $('kind').textContent=full?'eMMC image (.img)':'ARM64 Image'
+  $('kind').textContent=full?'eMMC image (.img or .img.zst)':'ARM64 kernel (Image or Image.zst)'
   $('warning').textContent=(full?'This will erase all user data on the eMMC.':'This will overwrite the current kernel Image and DTB.')+' Keep power and network connected until flashing finishes.'
   $('payload').value=$('dtb').value=''
 }
@@ -97,6 +97,20 @@ function progress(text,fraction) {
   else $('progress').value=fraction
   $('result').textContent=text
 }
+$('reset').onclick=async()=>{
+  if (busy || $('reset').disabled) return
+  busy=true; controls(false,false)
+  progress('Clearing overlay and work directories. Keep the device powered on.')
+  try {
+    await api('reset',{})
+    progress('Factory reset complete.',1)
+  } catch(e) {
+    $('progress').hidden=true
+    $('result').textContent='Factory reset failed. '+e.message
+  } finally {
+    busy=false; refresh()
+  }
+}
 $('flash').onsubmit=async event=>{
   event.preventDefault()
   if (busy || $('inputs').disabled) return
@@ -104,8 +118,10 @@ $('flash').onsubmit=async event=>{
   let started=false
   try {
     const part=$('mode').value, file=$('payload').files[0]
-    const files=[{part,file}]
+    const compressed=/\.zst$/i.test(file.name)
+    const files=[{part,file,compressed}]
     const headers={'X-Part':part,'X-Size':file.size}
+    if (compressed) headers['X-Compression']='zstd'
     if (part==='kernel') {
       const dtb=$('dtb').files[0]
       const tree=new DataView(await dtb.slice(0,8).arrayBuffer())
@@ -115,11 +131,12 @@ $('flash').onsubmit=async event=>{
       headers['X-DTB-Size']=dtb.size
     }
     await api('begin',headers); started=true
-    for (const {file,part} of files) {
+    for (const {file,part,compressed} of files) {
       for (let i=0;i<file.size;i+=step) {
-        progress(`Writing ${part} · ${bytes(i)} / ${bytes(file.size)}`,i/file.size)
+        progress(`${compressed?'Uploading':'Writing'} ${part} · ${bytes(i)} / ${bytes(file.size)}`,i/file.size)
         await api('chunk',{'X-Part':part,'X-Offset':i},file.slice(i,i+step))
       }
+      if (compressed) progress(`Decompressing and flashing ${part} on the device. This may take several minutes. Keep power and network connected.`)
       await api('finish',{'X-Part':part})
     }
     progress('Flash complete.',1)

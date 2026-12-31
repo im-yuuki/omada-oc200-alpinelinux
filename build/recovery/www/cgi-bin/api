@@ -7,6 +7,7 @@ export PATH
 dev=/dev/mmcblk0
 sys=/sys/class/block/mmcblk0
 state=/run/oc200-upload
+archive=/run/oc200-payload.zst
 lock=/run/oc200-busy
 log=/run/oc200-events
 
@@ -72,7 +73,7 @@ case ${REQUEST_METHOD:-}:$action in
         [ ! -f "$state" ] && [ -b "$dev" ] && [ "$(cat "$sys/device/type")" = MMC ] || fail 'Backup unavailable.'
         printf 'Status: 200 OK\r\nContent-Disposition: attachment; filename="oc200-boot.bin"\r\nContent-Length: 67108864\r\nCache-Control: no-store\r\nContent-Type: application/octet-stream\r\n\r\n'
         dd if="$dev" bs=65536 count=1024 2>/dev/null; exit;;
-    POST:begin|POST:chunk|POST:finish|POST:cancel|POST:reboot)
+    POST:begin|POST:chunk|POST:finish|POST:cancel|POST:reboot|POST:reset)
         [ "${HTTP_X_OC200_RECOVERY:-}" = 1 ] || fail 'Missing recovery header.' '403 Forbidden'
         acquire;;
     *) fail 'Invalid request.';;
@@ -85,11 +86,28 @@ if [ "$action" = reboot ]; then
 fi
 if [ "$action" = cancel ]; then
     [ "${HTTP_X_CONFIRM:-}" = CANCEL ] || fail 'Invalid cancellation request.'
-    rm -f "$state"; event 'Upload cancelled'; ok OK
+    rm -f "$state" "$archive"; event 'Upload cancelled'; ok OK
 fi
 guard || fail 'Unexpected eMMC layout, disk in use or read-only device.'
+if [ "$action" = reset ]; then
+    [ ! -f "$state" ] || fail 'Cannot reset during an upload.'
+    [ -b "${dev}p2" ] && [ "$(cat "${sys}p2/start")" = 262144 ] &&
+    [ "$(cat "${sys}p2/size")" = 7369600 ] || fail 'Unexpected userdata partition.'
+    root=$lock/userdata
+    mkdir "$root"
+    trap 'if grep -q " $root " /proc/self/mountinfo; then umount "$root"; fi; rmdir "$root" "$lock"' EXIT
+    mount -t f2fs -o nodev,nosuid,noexec "${dev}p2" "$root" || fail 'Cannot mount F2FS userdata.'
+    for dir in upper work; do
+        [ ! -L "$root/$dir" ] && { [ ! -e "$root/$dir" ] || [ -d "$root/$dir" ]; } || fail 'Unexpected overlay layout.'
+    done
+    # The persistent initramfs recreates both directories on the next boot.
+    rm -rf "$root/upper" "$root/work" || fail 'Overlay reset incomplete.'
+    sync
+    umount "$root" || fail 'Cannot unmount userdata.'
+    event 'Root overlay cleared'; ok OK
+fi
 save() {
-    echo "$part $size $offset $dtbsize" > "$lock/next"
+    echo "$part $size $offset $dtbsize $compression" > "$lock/next"
     mv "$lock/next" "$state"
 }
 if [ "$action" = begin ]; then
@@ -97,39 +115,70 @@ if [ "$action" = begin ]; then
     part=${HTTP_X_PART:-}; size=${HTTP_X_SIZE:-}
     dtbsize=0; offset=0
     number "$size" || fail 'Invalid size.'
+    compression=${HTTP_X_COMPRESSION:-raw}
+    case $compression in
+        raw) ;;
+        zstd)
+            [ "$size" -gt 0 ] && [ "$size" -le 201326592 ] || fail 'Compressed upload exceeds 192 MiB. Upload the raw file instead.'
+            awk -v size="$size" '/^MemAvailable:/ {exit !($2*1024 > size+134217728)}' /proc/meminfo || fail 'Insufficient RAM. Upload the raw file instead.';;
+        *) fail 'Unsupported compression.';;
+    esac
     case $part in
         kernel)
             dtbsize=${HTTP_X_DTB_SIZE:-}
-            [ "$size" -ge 64 ] && [ "$size" -le 66584576 ] &&
+            { [ "$compression" = zstd ] || { [ "$size" -ge 64 ] && [ "$size" -le 66584576 ]; }; } &&
             number "$dtbsize" && [ "$dtbsize" -ge 40 ] && [ "$dtbsize" -le 12800 ] || fail 'Check the Image and DTB sizes.';;
-        image) [ "$size" = 3907452928 ] || fail 'Incorrect eMMC image size.';;
+        image) [ "$compression" = zstd ] || [ "$size" = 3907452928 ] || fail 'Incorrect eMMC image size.';;
         *) fail 'Invalid target.';;
     esac
-    save; event "Starting: $part $size"; ok OK
+    rm -f "$archive"
+    save; event "Starting: $part $size $compression"; ok OK
 fi
-[ -f "$state" ] && read -r part size offset dtbsize < "$state" &&
+[ -f "$state" ] && read -r part size offset dtbsize compression < "$state" &&
     [ "$part" = "${HTTP_X_PART:-}" ] || fail 'Invalid upload.'
-case $part in kernel) base=1024;; dtb) base=896;; image) base=0;; *) exit 1;; esac
+case $part in kernel) base=1024; limit=66584576;; dtb) base=896;; image) base=0; limit=3907452928;; *) exit 1;; esac
 if [ "$action" = chunk ]; then
     length=$((size-offset)); [ "$length" -le 4194304 ] || length=4194304
     [ "$length" -gt 0 ] && [ "${CONTENT_LENGTH:-}" = "$length" ] && [ "${HTTP_X_OFFSET:-}" = "$offset" ] || fail 'Invalid offset or length.'
     data=$lock/data
     head -c "$length" > "$data" && [ "$(wc -c < "$data")" -eq "$length" ] || fail 'Incomplete upload.'
-    hex() { od -An -tx1 -j "$1" -N "$2" "$data" | tr -d ' \n'; }
-    if [ "$offset" = 0 ]; then
+    if [ "$compression" = zstd ]; then
+        dd if="$data" of="$archive" bs=4194304 seek=$((offset/4194304)) 2>/dev/null || fail 'Cannot stage upload in RAM.'
+        offset=$((offset+length)); save; ok "$offset"
+    fi
+fi
+hex() { od -An -tx1 -j "$1" -N "$2" "$data" | tr -d ' \n'; }
+check_header() {
         case $part in
-            kernel) [ "$(hex 56 4)" = 41524d64 ] || fail 'Select an uncompressed ARM64 Image.';;
+            kernel) [ "$(hex 56 4)" = 41524d64 ] || fail 'Invalid ARM64 Image.';;
             dtb) [ "$(hex 0 8)" = "$(printf 'd00dfeed%08x' "$size")" ] || fail 'Invalid DTB.';;
             image) [ "$(hex 510 2)" = 55aa ] && [ "$(hex 454 8)" = 0000020000000200 ] &&
                 [ "$(hex 470 8)" = 0000040080737000 ] && [ "$(hex 458752 4)" = d00dfeed ] &&
                 [ "$(hex 524344 4)" = 41524d64 ] || fail 'Unexpected OC200 image layout.';;
         esac
-    fi
+}
+if [ "$action" = chunk ]; then
+    if [ "$offset" = 0 ]; then check_header; fi
     # All three starts and every chunk offset are 64 KiB aligned.
     guard && dd if="$data" of="$dev" bs=65536 seek=$((base/128+offset/65536)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write to eMMC.'
     offset=$((offset+length)); save; ok "$offset"
 fi
 [ "$offset" = "$size" ] || fail 'Upload incomplete.'
+if [ "$compression" = zstd ]; then
+    # Validate the bounded decoded stream before touching the disk. Only the
+    # compressed bytes and first MiB are held in RAM, even for full images.
+    data=$lock/data
+    decode() { zstd -qdc "$archive"; }
+    decoded=$(decode | head -c $((limit+1)) | wc -c) || fail 'Invalid or oversized Zstandard stream.'
+    [ "$decoded" -ge 64 ] && [ "$decoded" -le "$limit" ] || fail 'Invalid decoded size.'
+    [ "$part" != image ] || [ "$decoded" = "$limit" ] || fail 'Incorrect eMMC image size.'
+    # Stopping the decoder after the prefix can cause an expected SIGPIPE.
+    (set +o pipefail; decode 2>/dev/null | head -c 1048576 > "$data") || fail 'Cannot read header.'
+    check_header
+    guard && decode | head -c "$decoded" | dd of="$dev" bs=65536 seek=$((base/128)) conv=notrunc,fsync 2>/dev/null || fail 'Cannot write decoded image.'
+    rm -f "$archive"
+    compression=raw
+fi
 event "Write complete: $part $size"
 if [ "$part" = kernel ]; then
     part=dtb; size=$dtbsize; offset=0; save
