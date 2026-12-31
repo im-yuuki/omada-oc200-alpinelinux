@@ -31,6 +31,30 @@ if a required option is missing. Each build publishes its resolved config as
 The kernel must fit between LBA `0x400` and `0x20000` (66,584,576 bytes), and
 the DTB in 25 sectors (12,800 bytes).
 
+## Optional services and networking
+
+The persistent kernel includes these drivers and protocols. Install the
+userspace tools you need with `apk`. The build does not start a watchdog
+daemon, share USB devices, mount network drives or apply traffic policies.
+
+| Kernel support | Optional tools or usage |
+| --- | --- |
+| Embedded kernel configuration | `zcat /proc/config.gz` |
+| TCP, UDP and Unix socket diagnostics | `iproute2-ss` |
+| MACVLAN, IPVLAN, VXLAN, PPPoE | `iproute2`, `ppp-pppoe` |
+| FQ, FQ-CoDel, CAKE, HTB, ingress, u32, mirred and IFB | `iproute2-tc` |
+| TCP BBR | CUBIC remains the default; inspect `/proc/sys/net/ipv4/tcp_available_congestion_control` |
+| IPv4/IPv6 flow tables | `nftables`; configure flow offload explicitly |
+| NFSv3/v4 and SMB2/3 clients | `nfs-utils`, `cifs-utils`; insecure legacy SMB is disabled |
+| Device Mapper and dm-crypt with AES-XTS | `cryptsetup` for encrypted volumes |
+| SCSI generic | `/dev/sg*` for supported storage devices |
+| USB/IP host and virtual host controller | `linux-tools-usbip` for exporting and attaching devices; use a trusted network |
+
+The Armada 37xx hardware watchdog is built in. Check the device identity
+under `/sys/class/watchdog/watchdog*/identity` before configuring a watchdog
+service. Opening a watchdog device can arm its timer and cause a reboot if
+the system stops sending keepalives.
+
 ## USB peripherals
 
 The persistent kernel includes xHCI and Armada EHCI host support. Check the
