@@ -66,10 +66,13 @@ partitions, eMMC health data, kernel messages and recovery events.
 Download the first 64 MiB before changing anything. This saves the layout
 header, kernel and DTB. Back up the Alpine base and user data separately.
 
-Choose a target and click Flash once:
+Only the partitionless `OC200F2FS1` layout is supported. To migrate an older
+installation, back up your data and select Full eMMC with a new image. The
+writer checks the incoming layout, so the existing disk can also be blank.
 
 - **Kernel and DTB:** select `Image` or `Image.zst` and the matching raw
-  `oc200.dtb` from one persistent firmware build. Use a kernel that supports the installed layout.
+  `oc200.dtb` from one partitionless firmware build. This requires an existing
+  `OC200F2FS1` installation.
 - **Full eMMC:** select `.img` or `.img.zst`. This overwrites the user area,
   including the layout header, kernel, DTB, Alpine base and user data. SPI-NOR,
   eMMC boot partitions and RPMB are separate and remain untouched.
@@ -104,13 +107,9 @@ download `oc200-install.log` before rebooting to keep them.
 
 ## Factory reset
 
-Flash and reset recognize two layouts by reading the first sector directly.
-Reset uses a temporary loop device even if stale partition entries remain
-visible after flashing:
-
-- `OC200F2FS1` followed by 502 zero bytes: one F2FS filesystem at 64 MiB,
-  with a regular `lower.erofs` file at its root.
-- Legacy OC200 MBR: EROFS at 64 MiB and F2FS at 128 MiB.
+Reset checks the first sector for `OC200F2FS1` followed by 502 zero bytes.
+It maps F2FS at 64 MiB with a temporary loop device and requires a regular
+`lower.erofs` file at the filesystem root.
 
 Factory reset immediately deletes only `upper/` and `work/` from F2FS.
 This removes installed packages, settings, passwords and files in the writable
