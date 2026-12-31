@@ -5,7 +5,7 @@ export PATH=/sbin:/usr/sbin:/bin:/usr/bin
 if [ "$$" != 1 ] && [ "$1" != network ]; then
     /usr/share/udhcpc/default.script "$1"
     case "$1" in
-        bound|renew) ip -o addr show dev "$interface" > /dev/console ;;
+        bound|renew) ip addr show dev "$interface" > /dev/console ;;
     esac
     exit 0
 fi
@@ -30,13 +30,12 @@ if [ -d /sys/class/net/swp2 ]; then
     ip link set swp2 up
     ip addr add 172.16.0.100/24 dev swp2
     ip -6 addr add fc00::100/64 dev swp2
-    ip -o addr show dev swp2
+    ip addr show dev swp2
 fi
 if [ -d /sys/class/net/swp1 ]; then
     echo 1 > /proc/sys/net/ipv6/conf/swp1/accept_ra
     echo 1 > /proc/sys/net/ipv6/conf/swp1/autoconf
     ip link set swp1 up
-    ip -6 monitor address dev swp1 </dev/null &
     udhcpc -f -i swp1 -s /init </dev/null &
 fi
 
