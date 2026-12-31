@@ -49,7 +49,7 @@ Log in as `root` / `alpine` over serial, or SSH to the address from DHCP.
 uname -r                     # matches the release, for example 7.3.11
 grep -E 'erofs|f2fs' /proc/mounts
 touch /etc/.probe && rm /etc/.probe   # /etc is writable
-rc-status -a                 # networking, sshd and chronyd are started
+rc-status -a                 # swclock, networking, sshd and BusyBox ntpd are started
 ip -br addr                  # a cabled swp1 or swp2 has a DHCP address
 free -m                      # about 512 MiB of zram swap
 dmesg | grep -iE 'ar8236|mvneta|mmc'

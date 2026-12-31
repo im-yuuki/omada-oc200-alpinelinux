@@ -46,6 +46,8 @@ done
 grep -Fxq "CONFIG_INITRAMFS_SOURCE=\"$work/erofs-initramfs.cpio\"" "$out/.config"
 "${kmake[@]}" -j"$jobs" Image marvell/armada-3720-oc200.dtb
 
+# BusyBox modprobe expects this directory even with all board drivers built in.
+sudo mkdir -p "$work/rootfs/lib/modules/$(cat "$out/include/config/kernel.release")"
 sudo mkfs.erofs -z lz4hc,12 -L rootfs "$work/rootfs.erofs" "$work/rootfs" | tail -12
 truncate -s "$(( (7631744 - 262144) * 512 ))" "$work/userdata.f2fs"
 mkfs.f2fs -f -l userdata "$work/userdata.f2fs"

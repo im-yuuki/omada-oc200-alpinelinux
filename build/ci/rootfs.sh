@@ -23,10 +23,12 @@ if ! target /bin/sh -c ': >/dev/null && test -r /dev/urandom'; then
 fi
 target /sbin/apk upgrade --no-cache
 target /sbin/apk add --no-cache \
-    alpine-base busybox-static openssh chrony \
+    alpine-base busybox-static openssh \
     vim curl tftp-hpa bind-tools tcpdump ethtool strace usbutils f2fs-tools
-# Verify the package's account setup without assigning numeric IDs ourselves.
-target /bin/busybox id chrony >/dev/null
+# Alpine supplies the BusyBox NTP client and its OpenRC service.
+target /bin/busybox id ntp >/dev/null
+target /bin/sh -ec 'test "$(readlink -f /usr/sbin/ntpd)" = /bin/busybox'
+mkdir -p "$root/lib/modules" "$root/var/lib/misc"
 
 # Documented initial login on serial and SSH.
 printf '%s\n' 'root:alpine' | target /bin/busybox chpasswd
@@ -56,8 +58,10 @@ printf 'PasswordAuthentication yes\nKbdInteractiveAuthentication no\nPermitRootL
 grep -qE '^Include /etc/ssh/sshd_config.d/\*\.conf' "$root/etc/ssh/sshd_config"
 target /bin/sh -ec '
     for service in devfs dmesg mdev procfs sysfs; do rc-update add "$service" sysinit; done
-    for service in hostname localmount bootmisc seedrng networking zram; do rc-update add "$service" boot; done
-    for service in sshd chronyd; do rc-update add "$service" default; done
+    # Provide clock without probing RTC modules on boards without an RTC.
+    rm -f /etc/runlevels/*/hwclock
+    for service in swclock hostname localmount bootmisc seedrng networking zram; do rc-update add "$service" boot; done
+    for service in sshd ntpd; do rc-update add "$service" default; done
 '
 
 mkdir -p "$early"/{bin,dev,lower,state,newroot}

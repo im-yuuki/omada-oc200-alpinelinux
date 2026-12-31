@@ -52,9 +52,10 @@ before connecting the board to an untrusted network. SSH host keys are
 generated on the device, not included in the image. Both `swp` ports are
 configured for DHCP and SLAAC. Docker userspace is not bundled.
 
-Fresh images leave the `chrony` user, group and data permissions to the
-Alpine package; the build does not pin numeric IDs. A kernel-only update
-does not change accounts or data in the installed rootfs. Direct serial and
+OpenRC uses `swclock` to restore the last saved shutdown time without probing
+an RTC. BusyBox `ntpd` runs as a client after networking starts, using Alpine's
+default `pool.ntp.org` setting in `/etc/conf.d/ntpd`. A kernel-only update
+does not change the installed time services. Direct serial and
 SSH login and a 512 MiB `/dev/zram0` swap service are enabled. These builds do not use eMMC for swap.
 
 ## Run locally

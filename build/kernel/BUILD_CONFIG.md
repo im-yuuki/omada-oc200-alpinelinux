@@ -20,7 +20,8 @@ The DTS uses MII for the switch link, so its DTB needs a kernel with patch
 ## Changing the config
 
 Edit `oc200-alpine-full.config`. Drivers must be built in (`=y`): the image has
-no `/lib/modules` tree. CI sets the initramfs path and `PREEMPT_LAZY`, and fails
+an empty `/lib/modules/<kernel-release>` directory for BusyBox modprobe.
+CI sets the initramfs path and `PREEMPT_LAZY`, and fails
 if a required option is missing. Each build publishes its resolved config as
 `kernel.config`.
 
