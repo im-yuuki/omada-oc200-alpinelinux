@@ -11,7 +11,10 @@ login or session code. Use a trusted maintenance network. Reboot after use.
 ## Build
 
 Push recovery or kernel changes to `recovery` to trigger **Build OC200 RAM recovery**.
-Manual dispatch becomes available once this workflow is on the default branch.
+Include `[publish-recovery]` in the pushed tip commit message to publish a
+prerelease after the smoke test. Ordinary pushes only upload artifacts.
+Once the workflow is on the default branch, manual runs on `recovery` can
+also publish by selecting the `publish` input.
 Download the artifact
 after the QEMU smoke test passes. The separate firmware workflow builds the
 persistent eMMC system.
