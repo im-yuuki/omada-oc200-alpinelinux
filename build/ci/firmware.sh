@@ -35,6 +35,14 @@ cp "$bundle/oc200-alpine-full.config" "$out/.config"
 "$src/scripts/config" --file "$out/.config" --disable PREEMPT_VOLUNTARY --enable PREEMPT_LAZY
 kmake=(make -C "$src" O="$out" ARCH=arm64 "CC=${KERNEL_CC:-ccache gcc}")
 "${kmake[@]}" olddefconfig
+# Check the resolved configuration: dependencies can override the input.
+for symbol in MTD MTD_BLOCK MTD_SPI_NOR SPI_ARMADA_3700 SPI_SPIDEV DEVMEM DEVPORT \
+    GPIO_SYSFS GPIO_CDEV MODULES KEXEC KEXEC_FILE; do
+    if grep -Eq "^CONFIG_${symbol}=[ym]$" "$out/.config"; then
+        echo "Persistent firmware must not enable CONFIG_$symbol" >&2
+        exit 1
+    fi
+done
 for symbol in ARCH_MVEBU BLK_DEV_INITRD DEVTMPFS MSDOS_PARTITION PROC_FS SYSFS TMPFS IPV6 \
     MMC MMC_BLOCK MMC_SDHCI MMC_SDHCI_PLTFM MMC_SDHCI_XENON BLK_DEV_LOOP EROFS_FS EROFS_FS_ZIP EROFS_FS_ZIP_LZMA \
     EROFS_FS_BACKED_BY_FILE F2FS_FS F2FS_FS_XATTR F2FS_FS_SECURITY OVERLAY_FS ZRAM ZRAM_BACKEND_LZO \

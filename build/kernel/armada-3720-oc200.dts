@@ -59,7 +59,7 @@
  *      disk-activity trigger.
  *   5. eth0: MII CPU link fixed at 100 Mbps full duplex, no pause.
  *   6. mdio: AR8236 switch node (CPU port 0 to eth0, user ports swp1/swp2).
- *   7. USB2/USB3, UART0, I2C0/I2C1, SPI0 flash, eMMC (sdhci0): enabled
+ *   7. USB2/USB3, UART0, I2C0/I2C1, eMMC (sdhci0): enabled
  *      with OC200-specific settings.
  *
  * Items marked "not verified against base" are believed to be OC200 changes
@@ -203,19 +203,8 @@
 };
 
 &spi0 {
-	status = "okay";
-
-	spi-flash@0 {
-		#address-cells = <1>;
-		#size-cells = <1>;
-		compatible = "jedec,spi-nor";
-		reg = <0>; /* Chip select 0 */
-		spi-max-frequency = <104000000>;
-		m25p,fast-read;
-
-		pinctrl-names = "default";
-		pinctrl-0 = <&spi_cs1_pins &spi_quad_pins>;
-	};
+	/* Boot flash maintenance is exclusive to the recovery kernel and DTB. */
+	status = "disabled";
 };
 
 &uart0 {
